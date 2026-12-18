@@ -297,17 +297,19 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
 .photo-mode.pi-on .scrim { opacity: 0.35; background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 22%); }
 .mobile .photo-info { display: none; }
 /* Mini month calendar: pushed to the top-right corner, after the other cards */
-/* Month calendar card: a big square with today's date, the month grid beside it */
-.pi-cal { flex: 0 0 auto; margin-left: auto; display: flex; align-items: stretch; gap: 1rem; padding: 0.8rem; }
-.pi-today {
-  width: 14rem; flex: none; box-sizing: border-box; border-radius: 0.8rem;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: rgba(245, 185, 74, 0.88); color: var(--accent-ink); text-shadow: none;
+/* Month calendar card: one square, today's date as a big number filling it, the month grid over it */
+.pi-cal {
+  flex: 0 0 auto; margin-left: auto; position: relative; overflow: hidden;
+  aspect-ratio: 1 / 1; box-sizing: border-box; padding: 1rem;
+  display: flex; align-items: center; justify-content: center;
 }
-.pt-wd { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.pt-day { font-family: var(--clock-font); font-weight: 300; font-size: 7.5rem; line-height: 1; margin: 0.2rem 0 0.1rem; font-variant-numeric: tabular-nums; }
-.pt-mo { font-size: 1.25rem; font-weight: 700; }
-.pi-month { display: flex; flex-direction: column; }
+.pi-today {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--clock-font); font-weight: 400; font-size: 18rem; line-height: 1; letter-spacing: -0.04em;
+  color: rgba(245, 185, 74, 0.5); text-shadow: none; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.pi-month { position: relative; z-index: 1; display: flex; flex-direction: column; }
 .pi-cal .pi-head { font-size: 0.9rem; margin-bottom: 0.3rem; }
 .pi-grid { display: grid; grid-template-columns: repeat(7, 2.5rem); row-gap: 0.15rem; text-align: center; font-variant-numeric: tabular-nums; }
 .pi-grid b { font-size: 0.85rem; font-weight: 700; color: rgba(244, 240, 232, 0.5); padding-bottom: 0.15rem; }
@@ -622,3 +624,20 @@ body.mobile {
 }
 .mic-btn.listening { background: var(--danger); border-color: var(--danger); color: #fff; animation: micPulse 1.2s ease-in-out infinite; }
 @keyframes micPulse { 50% { box-shadow: 0 0 0 0.7rem rgba(255, 123, 107, 0.25); } }
+
+/* ---------- Groups (TV): a panel or setting highlighted as one block; OK goes inside ---------- */
+[data-group][tabindex] { outline: none; transition: box-shadow 0.16s ease, background-color 0.16s ease; }
+[data-group][tabindex]:focus {
+  box-shadow: 0 0 0 0.26rem var(--accent), 0 0.8rem 2.4rem rgba(0, 0, 0, 0.4);
+  background-color: rgba(245, 185, 74, 0.08);
+}
+.panel[data-group][tabindex]:focus .panel-head::after {
+  content: 'OK to open'; margin-left: auto; padding-left: 1rem;
+  font-size: 0.95rem; font-weight: 700; letter-spacing: 0.04em; color: var(--accent);
+}
+.panel[data-group][tabindex]:focus .panel-sub { display: none; }
+/* the panel you're inside keeps a soft outline so you know where you are */
+.panel[data-group]:focus-within:not(:focus) { box-shadow: 0 0 0 0.12rem rgba(245, 185, 74, 0.45), 0 1.2rem 3.5rem rgba(0, 0, 0, 0.28); }
+#settingsBody .field[data-group] { border-radius: 1rem; padding: 0.55rem 0.8rem 0.7rem; margin: 0 -0.8rem 0.6rem; }
+#settingsBody .field[data-group]:focus > span::after { content: ' · OK to change'; color: var(--accent); letter-spacing: 0.04em; }
+.app-version { margin-top: 1.6rem; }

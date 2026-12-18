@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&family=Poppins:wght@200;300&display=swap" rel="stylesheet">
   <!-- ?v= is bumped on every update so browsers never mix old and new files -->
-  <link rel="stylesheet" href="css/style.css?v=2026-12-18k">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-18m">
 </head>
 <body class="no-photos on-home">
 <!-- #stage holds everything; it is rotated 90° when the TV is mounted in portrait -->
@@ -42,7 +42,7 @@
         </div>
 
         <aside class="right">
-          <section class="panel cal-panel">
+          <section class="panel cal-panel" data-group aria-label="Calendar">
             <div class="panel-head">
               <h2 class="panel-title">Calendar</h2>
               <span class="panel-sub" id="calSub"></span>
@@ -51,7 +51,7 @@
             <button class="add-btn focusable" data-action="add-event"><span data-icon="plus"></span>Add event</button>
           </section>
 
-          <section class="panel todo-panel">
+          <section class="panel todo-panel" data-group aria-label="To-do">
             <div class="panel-head">
               <h2 class="panel-title">To-do</h2>
               <span class="panel-sub" id="todoSub"></span>
@@ -60,7 +60,7 @@
             <button class="add-btn focusable" data-action="add-task"><span data-icon="plus"></span>Add task</button>
           </section>
 
-          <section class="panel next-meals">
+          <section class="panel next-meals" data-group aria-label="Next meals">
             <div class="panel-head">
               <h2 class="panel-title">Next meals</h2>
               <span class="panel-sub" id="nextMealsSub"></span>
@@ -102,7 +102,7 @@
           <div class="meal-table" id="mealTable"></div>
         </section>
 
-        <aside class="panel grocery-panel">
+        <aside class="panel grocery-panel" data-group aria-label="Groceries">
           <div class="panel-head">
             <h2 class="panel-title">Groceries</h2>
             <span class="panel-sub" id="grocerySub"></span>
@@ -148,8 +148,8 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-  <script src="config.js?v=2026-12-18k"></script>
-  <script src="js/nav.js?v=2026-12-18k"></script>
-  <script src="js/app.js?v=2026-12-18k"></script>
+  <script src="config.js?v=2026-12-18m"></script>
+  <script src="js/nav.js?v=2026-12-18m"></script>
+  <script src="js/app.js?v=2026-12-18m"></script>
 </body>
 </html>

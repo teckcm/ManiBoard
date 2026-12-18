@@ -70,6 +70,12 @@
     body.classList.toggle('mobile', MOBILE);
     document.documentElement.classList.toggle('mobile-root', MOBILE);
     Nav.setTouchMode(MOBILE);
+    // On the TV, panels marked data-group are highlighted as one block (OK goes inside).
+    // Phones are tapped directly, so they don't need it.
+    var groups = document.querySelectorAll('[data-group]');
+    for (var gi = 0; gi < groups.length; gi++) {
+      if (MOBILE) groups[gi].removeAttribute('tabindex'); else groups[gi].setAttribute('tabindex', '0');
+    }
     if (MOBILE) {
       ROT = 0;
       body.classList.remove('rot-cw', 'rot-ccw', 'portrait');
@@ -521,11 +527,8 @@
   function miniMonth() {
     var now = new Date(), ms = new Date(now.getFullYear(), now.getMonth(), 1), gs = mondayOf(ms);
     var c = state.monthCache[monthKey(ms)], events = c ? c.events : state.events, today = ymd(now);
-    // Big square with today's date, then the month grid beside it.
-    var html = '<div class="pi-card pi-cal"><div class="pi-today">' +
-      '<span class="pt-wd">' + esc(now.toLocaleDateString(undefined, { weekday: 'long' })) + '</span>' +
-      '<span class="pt-day">' + now.getDate() + '</span>' +
-      '<span class="pt-mo">' + esc(now.toLocaleDateString(undefined, { month: 'long' })) + '</span></div>' +
+    // One square: today's date as a big number filling it, with the month grid laid over the top.
+    var html = '<div class="pi-card pi-cal"><div class="pi-today" aria-hidden="true">' + now.getDate() + '</div>' +
       '<div class="pi-month"><div class="pi-head">' + esc(ms.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</div><div class="pi-grid">';
     for (var k = 0; k < 7; k++) html += '<b>' + esc(addDays(gs, k).toLocaleDateString(undefined, { weekday: 'narrow' })) + '</b>';
     var weeks = Math.ceil((((ms.getDay() + 6) % 7) + new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate()) / 7);
@@ -1331,9 +1334,20 @@
       '<div class="hint">For a TV on its side. Upside down? Pick the other portrait option.</div></div>' +
       '<div class="field"><span>Auto photo mode</span>' + seg('autoPhotoMinutes', autoPhotoOptions(), String(+settings.autoPhotoMinutes || 0)) +
       '<div class="hint">After this long with no button pressed. Any button brings the dashboard back.</div></div>' +
-      '</form>';
+      '</form>' +
+      '<div class="hint app-version">ManiBoard version ' + esc(myVersion || 'local') + ' · updates itself within about 5 minutes of a new release</div>';
     fillIcons(box);
     Nav.prepInputs(box); // no pop-up keyboard until OK is pressed on a text box
+    // On the TV each multiple-choice setting is one block: highlight it, OK to change it.
+    if (!MOBILE) {
+      var fields = box.querySelectorAll('.field');
+      for (var fi = 0; fi < fields.length; fi++) {
+        if (!fields[fi].querySelector('.seg')) continue;
+        fields[fi].setAttribute('data-group', '');
+        fields[fi].setAttribute('tabindex', '0');
+        fields[fi].setAttribute('aria-label', fields[fi].firstChild.textContent);
+      }
+    }
     box.scrollTop = 0;
   }
 
@@ -1660,7 +1674,10 @@
       case 'seg': {
         var sibs = el.parentNode.querySelectorAll('[data-action="seg"]');
         for (var i = 0; i < sibs.length; i++) sibs[i].setAttribute('aria-pressed', String(sibs[i] === el));
-        if (el.closest('#settingsForm')) saveSettings(); // Settings window: a choice saves at once
+        if (el.closest('#settingsForm')) { // Settings window: a choice saves at once, then back out to the setting
+          saveSettings();
+          if (el.closest('[data-group][tabindex]')) Nav.leaveGroup();
+        }
         if (el.getAttribute('data-name') === 'allday') { // all-day events have no times
           var tf = sheet.querySelectorAll('.ev-time-field');
           for (var k = 0; k < tf.length; k++) tf[k].hidden = el.getAttribute('data-val') === '1';
@@ -1720,6 +1737,37 @@
     if (document.visibilityState === 'visible') { keepAwake(); loadDashboard(); }
   });
   window.addEventListener('online', function () { loadDashboard(); });
+
+  // ---- Auto-update ---------------------------------------------------------------
+  // Every 5 minutes, fetch a fresh copy of index.html (bypassing the browser's 10-minute
+  // cache) and compare its ?v= tag with the one this page loaded. When a new version is
+  // live, reload — but only when nobody is mid-way through something (no open dialog, no
+  // remote press for a minute). Photo mode is resumed after the reload.
+  var myVersion = (function () {
+    var s = document.querySelector('script[src*="js/app.js"]'), m = s && /[?&]v=([^&]+)/.exec(s.getAttribute('src'));
+    return m ? m[1] : '';
+  })();
+  var pendingVersion = '';
+  function checkForUpdate() {
+    if (!myVersion || location.protocol === 'file:' || navigator.onLine === false) return;
+    var url = location.pathname + '?update-check=' + Date.now();
+    fetch(url, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        var m = /js\/app\.js\?v=([^"'&]+)/.exec(html || '');
+        if (m && m[1] !== myVersion) { pendingVersion = m[1]; reloadIfIdle(); }
+      })
+      .catch(function () { /* offline — try again next time */ });
+  }
+  function reloadIfIdle() {
+    if (!pendingVersion) return;
+    if (!modal.hidden || Date.now() - lastActivity < 60e3) { setTimeout(reloadIfIdle, 30e3); return; }
+    try { sessionStorage.setItem('mb.resumePhoto', body.classList.contains('photo-mode') ? '1' : ''); } catch (e) { /* ignore */ }
+    location.reload();
+  }
+  setTimeout(checkForUpdate, 60e3);
+  setInterval(checkForUpdate, 5 * 60e3);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkForUpdate(); });
 
   // Reload once a day (04:00) so the page picks up new versions and starts fresh.
   (function scheduleReload() {
@@ -1811,6 +1859,11 @@
   loadPhotos(false);
   loadWeather();
   keepAwake();
+  // Came back from an auto-update reload while in photo mode → go straight back to it.
+  try {
+    if (sessionStorage.getItem('mb.resumePhoto') === '1') setTimeout(function () { enterPhotoMode(true); }, 1500);
+    sessionStorage.removeItem('mb.resumePhoto');
+  } catch (e) { /* ignore */ }
 
   var rm = settings.refreshMinutes;
   setInterval(loadDashboard, Math.max(1, rm.dashboard || 3) * 60e3);

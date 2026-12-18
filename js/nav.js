@@ -9,6 +9,11 @@
   'use strict';
 
   var SELECTOR = '.focusable, input.input, textarea.input';
+  // Groups (a panel like Calendar / To-do, or a multi-choice setting) are highlighted as one
+  // block. OK goes inside; arrows then move between its items; Back — or moving past its
+  // edge — comes back out. So reaching the top of the screen never walks through every task.
+  var GROUP = '[data-group][tabindex]';
+  var activeGroup = null;    // the group we are inside, if any
   var scope = null;          // when a modal is open, navigation is trapped inside it
   var lastFocused = null;
   var hooks = { key: null, back: null, activity: null };
@@ -47,14 +52,53 @@
     return r.bottom > s.top + 4 && r.top < s.bottom - 4;
   }
 
+  function isGroup(el) { return !!el && el.matches && el.matches(GROUP); }
+  // The group an item sits inside (not counting the item itself being a group).
+  function parentGroup(el) {
+    var p = el && el.parentElement;
+    return p && p.closest ? p.closest(GROUP) : null;
+  }
+
   function candidates(cur) {
     var root = scope || document;
-    var all = root.querySelectorAll(SELECTOR), out = [];
+    var inside = scope ? null : activeGroup;
+    var all = root.querySelectorAll(SELECTOR + ', ' + GROUP), out = [];
     for (var i = 0; i < all.length; i++) {
-      if (isVisible(all[i]) && reachable(all[i], cur)) out.push(all[i]);
+      var el = all[i];
+      if (inside) {
+        if (el === inside || !inside.contains(el)) continue;   // inside a group: only its items
+      } else if (!scope && parentGroup(el)) continue;          // outside: a group's items are hidden behind it
+      if (isVisible(el) && reachable(el, cur)) out.push(el);
     }
     return out;
   }
+
+  function enterGroup(g) {
+    activeGroup = g;
+    var last = g._lastItem;
+    if (last && g.contains(last) && isVisible(last) && focus(last)) return true;
+    var list = candidates(null);
+    list.sort(function (x, y) { var a = rectOf(x), b = rectOf(y); return (a.top - b.top) || (a.left - b.left); });
+    if (list[0]) return focus(list[0]);
+    activeGroup = null;
+    return false;
+  }
+  function leaveGroup() {
+    var g = activeGroup;
+    if (!g) return false;
+    activeGroup = null;
+    return focus(g);
+  }
+  // Keep track of which group the highlight is in, however it got there (arrows, a click,
+  // or the page moving it after a list refresh).
+  document.addEventListener('focusin', function (e) {
+    if (scope) return;
+    var t = e.target;
+    if (isGroup(t)) { activeGroup = null; return; }
+    var g = parentGroup(t);
+    activeGroup = g;
+    if (g) g._lastItem = t;
+  });
 
   function gap(a1, a2, b1, b2) {
     if (b2 < a1) return a1 - b2;
@@ -99,7 +143,7 @@
   function focus(el) {
     // Only real buttons/fields can hold the highlight. Remembering the page itself (what is
     // "focused" after the highlight was hidden) would make every later key press do nothing.
-    if (!el || !el.matches || !el.matches(SELECTOR)) return false;
+    if (!el || !el.matches || !(el.matches(SELECTOR) || el.matches(GROUP))) return false;
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     scrollIntoList(el);
     lastFocused = el;
@@ -136,6 +180,18 @@
       if (list[i] === cur) continue;
       var s = score(a, rectOf(list[i]), dir);
       if (s !== null && s < bestScore) { best = list[i]; bestScore = s; }
+    }
+    // Nothing further that way inside the group → step out to the next thing beyond it.
+    if (!best && activeGroup && !scope) {
+      var g = activeGroup;
+      activeGroup = null;
+      var ga = rectOf(g), outer = candidates(g);
+      for (var j = 0; j < outer.length; j++) {
+        if (outer[j] === g) continue;
+        var s2 = score(ga, rectOf(outer[j]), dir);
+        if (s2 !== null && s2 < bestScore) { best = outer[j]; bestScore = s2; }
+      }
+      if (!best) { activeGroup = g; return false; }
     }
     // Entering a group like the window tabs from outside lands on its current item, because
     // just highlighting a tab opens that window and the nearest tab may be a different one.
@@ -247,12 +303,14 @@
       if (e.repeat) return;
       var c = current();
       lastKeyActivate = Date.now();
+      if (isGroup(c)) { enterGroup(c); return; } // OK on a group goes inside it
       if (c && c.click) c.click(); else focusDefault();
       return;
     }
 
     var isBack = e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 27 || e.keyCode === 4 ||
                  (e.key === 'Backspace' && !text);
+    if (isBack && !scope && activeGroup && current() && leaveGroup()) { e.preventDefault(); return; } // Back leaves a group first
     if (isBack && hooks.back && hooks.back()) e.preventDefault();
   }, true);
 
@@ -288,6 +346,7 @@
     setScope: function (el) { scope = el || null; },
     setRotation: function (deg) { rotation = deg || 0; },
     prepInputs: prepInputs,
+    leaveGroup: leaveGroup,
     // Bring the keyboard up on a text box from code (used by the mic button).
     openKeyboard: function (el) {
       if (touchMode || isPickerField(el)) { el.focus(); return; }
