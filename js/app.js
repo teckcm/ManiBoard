@@ -107,7 +107,6 @@
     right: '<path d="m9 18 6-6-6-6"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     next: '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',
-    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
     plus: '<path d="M5 12h14M12 5v14"/>',
@@ -178,7 +177,6 @@
   function openModal(html) {
     var wasOpen = !modal.hidden;
     sheet.innerHTML = html;
-    addMics(sheet);
     fillIcons(sheet);
     Nav.prepInputs(sheet); // no pop-up keyboard until OK is pressed on a text box
     modalOpenedAt = Date.now();
@@ -197,59 +195,6 @@
     setTimeout(function () { Nav.focusDefault(); }, 40);
   }
   function closeModal() { if (!modal.hidden) closeTop(); }
-
-  // ---- Mic: speak instead of typing ------------------------------------------------
-  // Every text box marked data-mic gets a mic button beside it. Where the browser can listen
-  // (phones, Chrome on a PC) it fills the box with what you say. The TV's browser can't, so
-  // there it opens the TV keyboard, whose voice typing the remote's mic button starts.
-  function addMics(root) {
-    var els = root.querySelectorAll('input[data-mic]');
-    for (var i = 0; i < els.length; i++) {
-      var inp = els[i], row = document.createElement('div');
-      row.className = 'input-row';
-      inp.parentNode.insertBefore(row, inp);
-      row.appendChild(inp);
-      row.insertAdjacentHTML('beforeend', '<button type="button" class="mic-btn focusable" data-action="mic" aria-label="Speak" title="Speak"><span data-icon="mic"></span></button>');
-    }
-  }
-  var micRec = null;
-  function startMic(btn) {
-    var input = btn.parentNode.querySelector('input');
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    function useKeyboard() {
-      btn.classList.remove('listening');
-      Nav.openKeyboard(input);
-      if (!MOBILE) toast('Keyboard open — press the mic button on your remote and speak', 5000);
-    }
-    if (micRec) { try { micRec.stop(); } catch (e) { /* ignore */ } return; } // second press stops
-    if (!SR) { useKeyboard(); return; }
-    var rec;
-    try { rec = new SR(); } catch (e) { useKeyboard(); return; }
-    var got = false;
-    rec.lang = navigator.language || 'en-US';
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    rec.onresult = function (ev) {
-      var text = '';
-      for (var i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
-      text = text.trim();
-      if (text) { got = true; input.value = text.charAt(0).toUpperCase() + text.slice(1); input._edited = true; }
-    };
-    rec.onerror = function (ev) {
-      micRec = null;
-      if (ev.error === 'no-speech') { btn.classList.remove('listening'); toast('Didn’t hear anything — try again'); return; }
-      useKeyboard(); // not allowed / not supported here → fall back to the keyboard
-    };
-    rec.onend = function () {
-      micRec = null;
-      btn.classList.remove('listening');
-      if (got) Nav.focus(sheet.querySelector('.btn.primary') || input); // next OK saves it
-    };
-    try { rec.start(); } catch (e) { useKeyboard(); return; }
-    micRec = rec;
-    btn.classList.add('listening');
-    toast('Listening…', 3000);
-  }
   // Clicking the dark backdrop closes the dialog — but not in the first moment after it opened,
   // so a stray tap from the same button press can't close it straight away.
   var modalOpenedAt = 0;
@@ -642,7 +587,7 @@
     openModal(
       '<h3>' + (ev ? 'Edit event' : 'New event') + '</h3>' +
       '<form id="eventForm" autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>Title</span><input class="input" id="evTitle" data-mic maxlength="200" placeholder="e.g. Dinner with friends" value="' + esc(ev ? ev.title : '') + '" data-autofocus></label>' +
+      '<label class="field"><span>Title</span><input class="input" id="evTitle" maxlength="200" placeholder="e.g. Dinner with friends" value="' + esc(ev ? ev.title : '') + '" data-autofocus></label>' +
       '<div class="grid2">' +
       '<label class="field"><span>Date</span><input class="input" type="date" id="evDate" value="' + date + '"></label>' +
       '<div class="field"><span>All day</span>' + seg('allday', [['0', 'No'], ['1', 'Yes']], allDay ? '1' : '0') + '</div>' +
@@ -920,7 +865,7 @@
       '<p class="lead">Press OK on the box to bring up the keyboard. Typing is easier from your phone with the Google TV app’s keyboard' +
       (mode() === 'google' ? ', or add tasks straight in Google Tasks.' : '.') + '</p>' +
       '<form id="taskForm" autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>Task</span><input class="input" id="taskTitle" data-mic name="taskTitle" maxlength="200" placeholder="e.g. Buy milk" data-autofocus></label>' +
+      '<label class="field"><span>Task</span><input class="input" id="taskTitle" name="taskTitle" maxlength="200" placeholder="e.g. Buy milk" data-autofocus></label>' +
       '<label class="field"><span>Due</span></label>' +
       '<div class="seg" style="margin-bottom:1.3rem">' +
       '<button type="button" class="btn focusable" data-action="seg" data-name="due" data-val="" aria-pressed="true">No date</button>' +
@@ -1087,7 +1032,7 @@
       '<p class="lead">' + esc(d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })) +
       ' · press OK on the box to type</p>' +
       '<form autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>Dish</span><input class="input" id="mealText" data-mic maxlength="120" placeholder="e.g. Poha and chai" value="' + esc(cur) + '"' +
+      '<label class="field"><span>Dish</span><input class="input" id="mealText" maxlength="120" placeholder="e.g. Poha and chai" value="' + esc(cur) + '"' +
       ' data-date="' + date + '" data-slot="' + slot + '" data-autofocus></label>' +
       '<div class="btn-row">' +
       (cur ? '<button type="button" class="btn focusable" data-action="meal-clear">Clear</button>' : '') +
@@ -1193,7 +1138,7 @@
       '<h3>Add to groceries</h3>' +
       '<p class="lead">Press OK on the box to type' + (mode() === 'google' ? ' — or add it in the shared sheet on your phone.' : '.') + '</p>' +
       '<form autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>Item</span><input class="input" id="groceryText" data-mic maxlength="120" placeholder="e.g. Milk 2L" data-autofocus></label>' +
+      '<label class="field"><span>Item</span><input class="input" id="groceryText" maxlength="120" placeholder="e.g. Milk 2L" data-autofocus></label>' +
       '<div class="btn-row"><button type="button" class="btn focusable" data-action="close">Cancel</button>' +
       '<button type="button" class="btn primary focusable" data-action="submit-grocery">' + icon('plus') + 'Add</button></div></form>');
   }
@@ -1338,11 +1283,14 @@
       '<div class="hint app-version">ManiBoard version ' + esc(myVersion || 'local') + ' · updates itself within about 5 minutes of a new release</div>';
     fillIcons(box);
     Nav.prepInputs(box); // no pop-up keyboard until OK is pressed on a text box
-    // On the TV each multiple-choice setting is one block: highlight it, OK to change it.
+    // On the TV every setting is one block: highlight it, OK to change it. For a text box,
+    // OK goes straight to typing (the keyboard comes up in the same press).
     if (!MOBILE) {
       var fields = box.querySelectorAll('.field');
       for (var fi = 0; fi < fields.length; fi++) {
-        if (!fields[fi].querySelector('.seg')) continue;
+        var isText = !!fields[fi].querySelector('input.input');
+        if (!fields[fi].querySelector('.seg') && !isText) continue;
+        if (isText) fields[fi].setAttribute('data-text', '');
         fields[fi].setAttribute('data-group', '');
         fields[fi].setAttribute('tabindex', '0');
         fields[fi].setAttribute('aria-label', fields[fi].firstChild.textContent);
@@ -1633,7 +1581,6 @@
         if (show.photos.length) showPhoto(1);
         else toast(mode() === 'google' ? 'No photos yet — add a shared album link in the Apps Script' : 'Connect Google Photos in Settings first');
         break;
-      case 'mic': startMic(el); break;
       case 'refresh': // refresh icon on Home
         refreshAll(false);
         el.classList.remove('spin'); void el.offsetWidth; el.classList.add('spin');

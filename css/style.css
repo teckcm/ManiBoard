@@ -307,7 +307,7 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--clock-font); font-weight: 400; font-size: 18rem; line-height: 1; letter-spacing: -0.04em;
-  color: rgba(245, 185, 74, 0.5); text-shadow: none; font-variant-numeric: tabular-nums; pointer-events: none;
+  color: var(--accent); text-shadow: 0 0.3rem 1.6rem rgba(0, 0, 0, 0.45); font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .pi-month { position: relative; z-index: 1; display: flex; flex-direction: column; }
 .pi-cal .pi-head { font-size: 0.9rem; margin-bottom: 0.3rem; }
@@ -614,17 +614,6 @@ body.mobile {
 @keyframes spin { to { transform: rotate(360deg); } }
 .mobile .hero-icon[data-action="photo-mode"], .mobile .hero-icon[data-action="next-photo"] { display: none; } /* phones have no slideshow */
 
-/* ---------- Mic button beside text boxes ---------- */
-.input-row { display: flex; align-items: center; gap: 0.8rem; }
-.input-row .input { flex: 1; min-width: 0; }
-.mic-btn {
-  width: 4.4rem; height: 4.4rem; flex: none; padding: 0; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); color: var(--text); font-size: 1.9rem;
-}
-.mic-btn.listening { background: var(--danger); border-color: var(--danger); color: #fff; animation: micPulse 1.2s ease-in-out infinite; }
-@keyframes micPulse { 50% { box-shadow: 0 0 0 0.7rem rgba(255, 123, 107, 0.25); } }
-
 /* ---------- Groups (TV): a panel or setting highlighted as one block; OK goes inside ---------- */
 [data-group][tabindex] { outline: none; transition: box-shadow 0.16s ease, background-color 0.16s ease; }
 [data-group][tabindex]:focus {
@@ -641,3 +630,9 @@ body.mobile {
 #settingsBody .field[data-group] { border-radius: 1rem; padding: 0.55rem 0.8rem 0.7rem; margin: 0 -0.8rem 0.6rem; }
 #settingsBody .field[data-group]:focus > span::after { content: ' · OK to change'; color: var(--accent); letter-spacing: 0.04em; }
 .app-version { margin-top: 1.6rem; }
+/* grid numbers stay readable where they sit over the solid date */
+.pi-cal .pi-grid span, .pi-cal .pi-grid b, .pi-cal .pi-head {
+  text-shadow: 0 0 0.35rem rgba(0, 0, 0, 0.95), 0 0 0.12rem rgba(0, 0, 0, 0.95);
+}
+.pi-cal .pi-grid span.today { text-shadow: none; }
+#settingsBody .field[data-group][data-text]:focus > span::after { content: ' · OK to type'; }

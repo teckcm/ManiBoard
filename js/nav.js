@@ -75,6 +75,12 @@
 
   function enterGroup(g) {
     activeGroup = g;
+    // A group that is just one text box: OK goes straight to typing.
+    var only = g.querySelectorAll(SELECTOR);
+    if (only.length === 1 && isTextField(only[0]) && !touchMode) {
+      prepInputs(g);
+      if (openKeyboard(only[0])) return true;
+    }
     var last = g._lastItem;
     if (last && g.contains(last) && isVisible(last) && focus(last)) return true;
     var list = candidates(null);
@@ -232,22 +238,32 @@
       el.setAttribute('inputmode', 'none');
     }
   }
-  // Three ways to get the TV keyboard up, because Android TV WebViews differ:
-  //  1. Fully Kiosk's "echo tap" after OK is a real tap on the box — the surest trigger —
-  //     so swallowEcho() lets it through for this box (keyboardFor).
-  //  2. Re-focus the box a moment later (an instant blur+focus counts as "nothing happened").
-  //  3. Ask Fully Kiosk to show its keyboard (needs Fully's JavaScript Interface switched on).
-  var keyboardFor = null;
+  // The TV keyboard only appears when focus *arrives* at a text box from somewhere else —
+  // blurring the box and focusing it again counts as "nothing changed" on Android TV. So OK
+  // parks focus on an invisible button first, then moves it into the box a moment later
+  // (the same route the old mic button took, which did bring the keyboard up on the Mi Box). If Fully Kiosk's
+  // JavaScript Interface is on, it is also asked to show its keyboard.
+  var sink = null;
+  function focusSink() {
+    if (!sink) {
+      sink = document.createElement('button');
+      sink.type = 'button';
+      sink.tabIndex = -1;
+      sink.setAttribute('aria-hidden', 'true');
+      sink.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none';
+      document.body.appendChild(sink);
+    }
+    try { sink.focus({ preventScroll: true }); } catch (e) { sink.focus(); }
+  }
   function openKeyboard(el) {
     if (el.getAttribute('inputmode') !== 'none') return false; // keyboard already allowed
-    el.blur(); // (this also resets inputmode to none via the focusout handler below)
+    focusSink(); // the box loses focus (its inputmode goes back to none via focusout below)
     el.setAttribute('inputmode', el.getAttribute('data-im') || 'text');
-    keyboardFor = el;
     setTimeout(function () {
-      if (document.activeElement !== el) el.focus();
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
       try { var n = el.value.length; el.setSelectionRange(n, n); } catch (e) { /* not supported */ }
       try { if (window.fully && typeof window.fully.showKeyboard === 'function') window.fully.showKeyboard(); } catch (e) { /* no JS interface */ }
-    }, 80);
+    }, 120);
     return true;
   }
   // Leaving a text box switches its keyboard off again.
@@ -320,9 +336,6 @@
   var lastKeyActivate = 0;
   function swallowEcho(e) {
     if (e.isTrusted && Date.now() - lastKeyActivate < 700) {
-      // ...except the echo tap on a text box OK just switched the keyboard on for: that real
-      // tap is what makes the TV keyboard appear.
-      if (keyboardFor && e.target === keyboardFor && keyboardFor.getAttribute('inputmode') !== 'none') return;
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -347,13 +360,6 @@
     setRotation: function (deg) { rotation = deg || 0; },
     prepInputs: prepInputs,
     leaveGroup: leaveGroup,
-    // Bring the keyboard up on a text box from code (used by the mic button).
-    openKeyboard: function (el) {
-      if (touchMode || isPickerField(el)) { el.focus(); return; }
-      if (!el.hasAttribute('data-im')) el.setAttribute('data-im', el.getAttribute('inputmode') || 'text');
-      el.setAttribute('inputmode', 'none');
-      openKeyboard(el);
-    },
     setTouchMode: function (on) { touchMode = !!on; },
     getScope: function () { return scope; },
     forget: function () { lastFocused = null; },
