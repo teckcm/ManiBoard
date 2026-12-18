@@ -9,7 +9,6 @@ window.MANIBOARD_CONFIG = {
   weatherCity: '',       // e.g. 'London' — leave empty to hide weather
   tempUnit: 'celsius',   // 'celsius' | 'fahrenheit'
   use24h: false,
-  clockFont: 'outfit',   // 'outfit' | 'poppins' | 'bebas' | 'playfair' | 'mono' | 'manrope' (also in Settings on the TV)
   orientation: 'landscape', // 'landscape' | 'portrait-cw' | 'portrait-ccw' (TV mounted on its side)
   slideSeconds: 30,      // seconds per background photo
   defaultCalendar: 'Family', // new events go to the calendar with this name (falls back to your main calendar)

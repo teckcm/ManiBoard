@@ -7,9 +7,9 @@
   <title>ManiBoard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&family=Poppins:wght@200;300&display=swap" rel="stylesheet">
   <!-- ?v= is bumped on every update so browsers never mix old and new files -->
-  <link rel="stylesheet" href="css/style.css?v=2026-11-17c">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-18j">
 </head>
 <body class="no-photos on-home">
 <!-- #stage holds everything; it is rotated 90° when the TV is mounted in portrait -->
@@ -29,19 +29,16 @@
       <section class="page page-home" data-page="home">
         <div class="left">
           <header class="hero">
-            <div class="greeting" id="greeting">&nbsp;</div>
+            <div class="greet-row">
+              <div class="greeting" id="greeting">&nbsp;</div>
+              <button class="hero-icon focusable" data-action="refresh" aria-label="Refresh" title="Refresh"><span data-icon="refresh"></span></button>
+              <button class="hero-icon focusable" data-action="photo-mode" aria-label="Photo mode" title="Photo mode"><span data-icon="image"></span></button>
+              <button class="hero-icon focusable" data-action="next-photo" aria-label="Next photo" title="Next photo"><span data-icon="next"></span></button>
+            </div>
             <div class="clock"><span id="clockTime">--:--</span><span class="ampm" id="clockAmPm"></span></div>
             <div class="date" id="clockDate">&nbsp;</div>
             <div class="weather" id="weather" hidden></div>
           </header>
-
-          <section class="panel next-meals">
-            <div class="panel-head">
-              <h2 class="panel-title">Next meals</h2>
-              <span class="panel-sub" id="nextMealsSub"></span>
-            </div>
-            <div class="meal-tiles" id="nextMeals"></div>
-          </section>
         </div>
 
         <aside class="right">
@@ -61,6 +58,14 @@
             </div>
             <div class="scroll" id="todoList"></div>
             <button class="add-btn focusable" data-action="add-task"><span data-icon="plus"></span>Add task</button>
+          </section>
+
+          <section class="panel next-meals">
+            <div class="panel-head">
+              <h2 class="panel-title">Next meals</h2>
+              <span class="panel-sub" id="nextMealsSub"></span>
+            </div>
+            <div class="meal-tiles" id="nextMeals"></div>
           </section>
         </aside>
       </section>
@@ -109,32 +114,42 @@
           </div>
         </aside>
       </section>
+
+      <!-- ============ Page 4: Settings ============ -->
+      <section class="page page-settings" data-page="settings" hidden>
+        <section class="panel settings-panel">
+          <div class="page-head">
+            <h2 class="page-title">Settings</h2>
+            <span class="panel-sub">Changes save straight away</span>
+            <div class="page-clock" data-clock></div>
+          </div>
+          <div class="scroll" id="settingsBody"></div>
+        </section>
+      </section>
     </div>
 
     <!-- ============ Bottom bar: page selector + controls ============ -->
-    <nav class="bottombar" aria-label="Pages and controls">
-      <div class="tabs" role="tablist">
+    <nav class="bottombar" aria-label="Windows and controls" data-nav-row>
+      <!-- Windows: just highlighting one opens it, no OK needed -->
+      <div class="tabs" role="tablist" data-nav-entry>
         <button class="tab focusable" data-action="page" data-page="home" aria-current="page"><span data-icon="home"></span><span class="lbl">Home</span></button>
         <button class="tab focusable" data-action="page" data-page="month"><span data-icon="calendar"></span><span class="lbl">Month</span></button>
         <button class="tab focusable" data-action="page" data-page="meals"><span data-icon="meal"></span><span class="lbl">Meals</span></button>
-      </div>
-      <div class="tools">
-        <button class="tool focusable" data-action="photo-mode"><span data-icon="image"></span><span class="lbl">Photo mode</span></button>
-        <button class="tool focusable" data-action="next-photo"><span data-icon="next"></span><span class="lbl">Next photo</span></button>
-        <button class="tool focusable" data-action="settings"><span data-icon="sliders"></span><span class="lbl">Settings</span></button>
+        <button class="tab focusable" data-action="page" data-page="settings"><span data-icon="sliders"></span><span class="lbl">Settings</span></button>
       </div>
       <span class="status" id="status"></span>
     </nav>
   </main>
 
   <div class="mini-clock" id="miniClock" aria-hidden="true"></div>
+  <div class="photo-info" id="photoInfo" aria-hidden="true"></div>
   <div class="night-dim" id="nightDim" aria-hidden="true"></div>
   <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-  <script src="config.js?v=2026-11-17c"></script>
-  <script src="js/nav.js?v=2026-11-17c"></script>
-  <script src="js/app.js?v=2026-11-17c"></script>
+  <script src="config.js?v=2026-12-18j"></script>
+  <script src="js/nav.js?v=2026-12-18j"></script>
+  <script src="js/app.js?v=2026-12-18j"></script>
 </body>
 </html>

@@ -97,7 +97,9 @@
   }
 
   function focus(el) {
-    if (!el) return false;
+    // Only real buttons/fields can hold the highlight. Remembering the page itself (what is
+    // "focused" after the highlight was hidden) would make every later key press do nothing.
+    if (!el || !el.matches || !el.matches(SELECTOR)) return false;
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     scrollIntoList(el);
     lastFocused = el;
@@ -112,10 +114,10 @@
   }
 
   function focusDefault() {
-    if (!scope && lastFocused && document.contains(lastFocused) && isVisible(lastFocused)) return focus(lastFocused);
+    if (!scope && lastFocused && document.contains(lastFocused) && isVisible(lastFocused) && focus(lastFocused)) return true;
     var list = candidates(null);
     var pref = (scope || document).querySelector('[data-autofocus]');
-    if (pref && isVisible(pref)) return focus(pref);
+    if (pref && isVisible(pref) && focus(pref)) return true;
     return focus(list[0]);
   }
 
@@ -124,10 +126,23 @@
     if (!cur) return focusDefault();
     var a = rectOf(cur);
     var list = candidates(cur), best = null, bestScore = Infinity;
+    // ◀ ▶ inside a row like the bottom bar stay in that row while it has somewhere to go.
+    var row = (dir === 'left' || dir === 'right') && cur.closest('[data-nav-row]');
+    if (row) {
+      var inRow = list.filter(function (el) { return row.contains(el) && el !== cur && score(a, rectOf(el), dir) !== null; });
+      if (inRow.length) list = inRow;
+    }
     for (var i = 0; i < list.length; i++) {
       if (list[i] === cur) continue;
       var s = score(a, rectOf(list[i]), dir);
       if (s !== null && s < bestScore) { best = list[i]; bestScore = s; }
+    }
+    // Entering a group like the window tabs from outside lands on its current item, because
+    // just highlighting a tab opens that window and the nearest tab may be a different one.
+    var grp = best && best.closest('[data-nav-entry]');
+    if (grp && !grp.contains(cur)) {
+      var pref = grp.querySelector('[aria-current]');
+      if (pref && isVisible(pref)) best = pref;
     }
     return best ? focus(best) : false;
   }

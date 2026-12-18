@@ -93,35 +93,6 @@
   applyOrientation(true);
   window.addEventListener('resize', function () { applyOrientation(false); });
 
-  // ---- Clock font ------------------------------------------------------------------
-  // Only the chosen font is downloaded; Settings loads all of them to show previews.
-  var CLOCK_FONTS = {
-    outfit:   { label: 'Modern thin',   family: "'Outfit'",           weight: 200, css: 'Outfit:wght@200;300' },
-    poppins:  { label: 'Rounded',       family: "'Poppins'",          weight: 300, css: 'Poppins:wght@300' },
-    bebas:    { label: 'Bold tall',     family: "'Bebas Neue'",       weight: 400, css: 'Bebas+Neue' },
-    playfair: { label: 'Elegant serif', family: "'Playfair Display'", weight: 400, css: 'Playfair+Display:wght@400' },
-    mono:     { label: 'Digital',       family: "'Space Mono'",       weight: 400, css: 'Space+Mono:wght@400' },
-    manrope:  { label: 'Clean bold',    family: "'Manrope'",          weight: 700, css: null } // already loaded
-  };
-  var loadedFonts = {};
-  function loadFont(key) {
-    var f = CLOCK_FONTS[key];
-    if (!f || !f.css || loadedFonts[key]) return;
-    loadedFonts[key] = true;
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=' + f.css + '&display=swap';
-    document.head.appendChild(link);
-  }
-  function applyClockFont() {
-    var key = CLOCK_FONTS[settings.clockFont] ? settings.clockFont : 'outfit';
-    var f = CLOCK_FONTS[key];
-    loadFont(key);
-    document.documentElement.style.setProperty('--clock-font', f.family + ', Outfit, Manrope, sans-serif');
-    document.documentElement.style.setProperty('--clock-weight', String(f.weight));
-  }
-  applyClockFont();
-
   // ------------------------------------------------------------------ icons
   var ICONS = {
     home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
@@ -192,6 +163,7 @@
   });
   Nav.on('back', function () {
     if (layers.length) { closeTop(); return true; }
+    if (!MOBILE && ui.page !== 'home') { goToPage('home', true); return true; } // Back from any window → Home
     return false;
   });
 
@@ -203,7 +175,7 @@
     Nav.prepInputs(sheet); // no pop-up keyboard until OK is pressed on a text box
     modalOpenedAt = Date.now();
     if (!wasOpen) {
-      modalReturnFocus = document.activeElement;
+      modalReturnFocus = document.activeElement !== document.body ? document.activeElement : null;
       modal.hidden = false;
       Nav.setScope(sheet);
       pushLayer('modal', function () {
@@ -251,6 +223,7 @@
       if (ui.page === 'month') renderMonth();
       if (ui.page === 'meals') renderMealsPage();
     }
+    if (body.classList.contains('photo-mode')) ensureThisMonth();
     renderCalendar();   // drops finished events, updates "Now"
     renderNextMeals();  // switches meals at 10am and 9pm
   }
@@ -461,6 +434,7 @@
         '<div class="empty"><strong>Connect your Google account</strong>' +
         'Your Google Calendar, Google Tasks and Google Photos show up here once the Apps Script backend is connected.' +
         '<br><button class="btn focusable" data-action="settings" data-key="setup">' + icon('sliders') + 'Open Settings</button></div>');
+      renderPhotoInfo();
       return;
     }
     var buckets = buildAgenda(), html = '';
@@ -484,6 +458,83 @@
     var todayCount = buckets[0] ? buckets[0].items.length : 0;
     $('calSub').textContent = todayCount ? todayCount + ' today' : 'Free today';
     rerender(el, html);
+    renderPhotoInfo();
+  }
+
+  // Small month calendar for the top-right corner in photo mode: today ringed, and a coloured
+  // dot under days that have events (whole month once loaded, otherwise the coming week).
+  function miniMonth() {
+    var now = new Date(), ms = new Date(now.getFullYear(), now.getMonth(), 1), gs = mondayOf(ms);
+    var c = state.monthCache[monthKey(ms)], events = c ? c.events : state.events, today = ymd(now);
+    // Big square with today's date, then the month grid beside it.
+    var html = '<div class="pi-card pi-cal"><div class="pi-today">' +
+      '<span class="pt-wd">' + esc(now.toLocaleDateString(undefined, { weekday: 'long' })) + '</span>' +
+      '<span class="pt-day">' + now.getDate() + '</span>' +
+      '<span class="pt-mo">' + esc(now.toLocaleDateString(undefined, { month: 'long' })) + '</span></div>' +
+      '<div class="pi-month"><div class="pi-head">' + esc(ms.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</div><div class="pi-grid">';
+    for (var k = 0; k < 7; k++) html += '<b>' + esc(addDays(gs, k).toLocaleDateString(undefined, { weekday: 'narrow' })) + '</b>';
+    var weeks = Math.ceil((((ms.getDay() + 6) % 7) + new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate()) / 7);
+    for (var i = 0; i < weeks * 7; i++) {
+      var d = addDays(gs, i), inMonth = d.getMonth() === ms.getMonth();
+      var evs = inMonth && mode() !== 'local' ? eventsOnDay(events, d) : [];
+      html += '<span class="' + (inMonth ? '' : 'out') + (ymd(d) === today ? ' today' : '') + '">' + d.getDate() +
+        (evs.length ? '<i style="--c:' + safeColor(evs[0].color) + '"></i>' : '') + '</span>';
+    }
+    return html + '</div></div></div>';
+  }
+
+  // Keep this month's events loaded for the photo-mode calendar (at most one request per 10 min).
+  var thisMonthLoading = false;
+  function ensureThisMonth() {
+    if (mode() !== 'google' || thisMonthLoading || !(settings.photoInfo || {}).calendar) return;
+    var now = new Date(), ms = new Date(now.getFullYear(), now.getMonth(), 1), key = monthKey(ms), c = state.monthCache[key];
+    if (c && Date.now() - c.at < 10 * 60e3) return;
+    thisMonthLoading = true;
+    api('events', { from: mondayOf(ms).toISOString(), days: 42 })
+      .then(function (j) { state.monthCache[key] = { at: Date.now(), events: j.events || [] }; renderPhotoInfo(); })
+      .catch(function () { /* the coming week from the dashboard still shows */ })
+      .then(function () { thisMonthLoading = false; });
+  }
+
+  // ---- Photo mode cards: small see-through summaries along the top of the photo ----------
+  function renderPhotoInfo() {
+    var box = $('photoInfo');
+    var pi = settings.photoInfo || {}, cards = [];
+    function card(title, rows) {
+      if (!rows.length) return '';
+      return '<div class="pi-card"><div class="pi-head">' + esc(title) + '</div>' + rows.map(function (r) {
+        return '<div class="pi-row"' + (r.c ? ' style="--c:' + r.c + '"' : '') + '>' +
+          (r.t ? '<span class="pi-time">' + esc(r.t) + '</span>' : '') + '<span class="pi-text">' + esc(r.x) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    if (pi.events && mode() !== 'local') {
+      var rows = [];
+      buildAgenda().some(function (b, i) {
+        b.items.forEach(function (it) {
+          if (rows.length >= 3) return;
+          var ev = it.ev, when = ev.allDay ? 'All day' : it.now ? 'Now' : fmtTime(new Date(ev.start));
+          if (i === 1) when = 'Tmrw ' + (ev.allDay ? '' : when);
+          else if (i > 1) when = b.date.toLocaleDateString(undefined, { weekday: 'short' }) + (ev.allDay ? '' : ' ' + when);
+          rows.push({ t: when.trim(), x: ev.title, c: safeColor(ev.color) });
+        });
+        return rows.length >= 3;
+      });
+      cards.push(card('Coming up', rows));
+    }
+    if (pi.todos) {
+      cards.push(card('To-do', todos().filter(function (t) { return !t.done; }).slice(0, 3)
+        .map(function (t) { return { x: t.title }; })));
+    }
+    if (pi.meals) {
+      var n = nextMealSlots(new Date()), day = state.meals[n.date] || {};
+      cards.push(card(n.label === 'Today' ? 'Next meals' : 'Tomorrow', n.slots.filter(function (s) { return day[s]; })
+        .map(function (s) { return { t: SLOT_NAME[s].replace('Evening snack', 'Snack'), x: day[s] }; })));
+    }
+    // Events, to-do and meals stack down the left; the month calendar sits on its own at the right.
+    var left = cards.join('');
+    var html = (left ? '<div class="pi-left">' + left + '</div>' : '') + (pi.calendar ? miniMonth() : '');
+    if (box.innerHTML !== html) box.innerHTML = html;
+    body.classList.toggle('pi-on', !!html);
   }
 
   // ---- Calendar editing -------------------------------------------------------
@@ -823,8 +874,8 @@
       '</form>');
   }
 
-  function segValue(name) {
-    var b = sheet.querySelector('[data-action="seg"][data-name="' + name + '"][aria-pressed="true"]');
+  function segValue(name, root) {
+    var b = (root || sheet).querySelector('[data-action="seg"][data-name="' + name + '"][aria-pressed="true"]');
     return b ? b.getAttribute('data-val') : '';
   }
 
@@ -871,10 +922,12 @@
 
   // ------------------------------------------------------------------ pages
   var ui = { page: 'home', monthOffset: 0, weekOffset: 0 };
-  var PAGE_NAMES = ['home', 'month', 'meals'];
+  var PAGE_NAMES = ['home', 'month', 'meals', 'settings'];
+  var pageLoadTimer = null;
 
-  function showPage(name) {
+  function showPage(name, force) {
     if (PAGE_NAMES.indexOf(name) < 0) name = 'home';
+    if (name === ui.page && !force) return;
     ui.page = name;
     var pages = document.querySelectorAll('.page');
     for (var i = 0; i < pages.length; i++) pages[i].hidden = pages[i].getAttribute('data-page') !== name;
@@ -885,9 +938,27 @@
     }
     PAGE_NAMES.forEach(function (p) { body.classList.toggle('on-' + p, p === name); });
     if (name === 'home') { renderCalendar(); renderTodos(); renderNextMeals(); }
-    if (name === 'month') { renderMonth(); loadMonth(); }
-    if (name === 'meals') { renderMealsPage(); renderGroceries(); ensureWeekLoaded(); }
+    if (name === 'month') renderMonth();
+    if (name === 'meals') { renderMealsPage(); renderGroceries(); }
+    if (name === 'settings') renderSettings();
+    // Fetch only once the highlight stops on a window, not for every tab passed on the way.
+    clearTimeout(pageLoadTimer);
+    pageLoadTimer = setTimeout(function () {
+      if (ui.page === 'month') loadMonth();
+      if (ui.page === 'meals') ensureWeekLoaded();
+    }, 350);
   }
+
+  function goToPage(name, focusTab) {
+    showPage(name);
+    if (focusTab) Nav.focus(document.querySelector('.tab[data-page="' + ui.page + '"]'));
+  }
+
+  // Highlighting a window tab with the arrows opens it straight away — no OK press needed.
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('tab')) showPage(t.getAttribute('data-page'));
+  });
 
   function mondayOf(d) {
     var x = startOfDay(d);
@@ -1178,22 +1249,14 @@
     }).join('') + '</div>';
   }
 
-  function clockFontPicker() {
-    Object.keys(CLOCK_FONTS).forEach(loadFont); // previews
-    var cur = CLOCK_FONTS[settings.clockFont] ? settings.clockFont : 'outfit';
-    var html = seg('clockFont', Object.keys(CLOCK_FONTS).map(function (k) {
-      var f = CLOCK_FONTS[k];
-      return [k, '<span class="fsample" style="font-family:' + f.family.replace(/'/g, '&#39;') + ',sans-serif;font-weight:' + f.weight + '">10:30</span><small>' + f.label + '</small>'];
-    }), cur);
-    return html.replace('<div class="seg">', '<div class="seg fonts">');
-  }
-
-  function openSettings() {
-    openModal(
-      '<h3>Settings</h3>' +
+  // Settings is its own window. Every choice saves the moment it's made (a button press, or
+  // leaving a text box), so there is no Save button to reach.
+  function renderSettings() {
+    var box = $('settingsBody');
+    box.innerHTML =
       '<p class="lead">Saved on this TV only. To type, press OK on a field — or use the keyboard in the Google TV app on your phone.</p>' +
       '<form id="settingsForm" autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>Apps Script URL</span><input class="input" name="apiUrl" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(settings.apiUrl || '') + '" data-autofocus></label>' +
+      '<label class="field"><span>Apps Script URL</span><input class="input" name="apiUrl" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(settings.apiUrl || '') + '"></label>' +
       '<div class="grid2">' +
       '<label class="field"><span>Key</span><input class="input" name="apiKey" spellcheck="false" value="' + esc(settings.apiKey || '') + '"></label>' +
       '<label class="field"><span>Weather city</span><input class="input" name="weatherCity" placeholder="e.g. London" value="' + esc(settings.weatherCity || '') + '"></label>' +
@@ -1201,19 +1264,35 @@
       '<div class="field"><span>Clock</span>' + seg('use24h', [['0', '12-hour'], ['1', '24-hour']], settings.use24h ? '1' : '0') + '</div>' +
       '<div class="field"><span>Temperature</span>' + seg('tempUnit', [['celsius', '°C'], ['fahrenheit', '°F']], settings.tempUnit === 'fahrenheit' ? 'fahrenheit' : 'celsius') + '</div>' +
       '<div class="field"><span>Photo zoom</span>' + seg('kenBurns', [['1', 'On'], ['0', 'Off']], settings.kenBurns === false ? '0' : '1') + '</div>' +
+      '<div class="field"><span>Photo fit</span>' + seg('photoFit', [['fit', 'Whole photo'], ['fill', 'Fill screen']], settings.photoFit === 'fill' ? 'fill' : 'fit') + '</div>' +
       '</div>' +
-      '<div class="field"><span>Clock font</span>' + clockFontPicker() + '</div>' +
+      '<div class="hint field-hint">Whole photo shows every picture uncropped and unzoomed, with a soft blurred edge filling any gap. Photo zoom only applies to Fill screen.</div>' +
+      '<div class="field"><span>Show in photo mode</span><div class="seg">' +
+        piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('calendar', 'Calendar') + '</div>' +
+      '<div class="hint">Small see-through cards along the top of the photo, with the month calendar in the top-right corner. OK turns each one on or off.</div></div>' +
       '<div class="field"><span>Screen</span>' + seg('orientation',
         [['landscape', 'Landscape'], ['portrait-cw', 'Portrait ↻'], ['portrait-ccw', 'Portrait ↺']],
         settings.orientation === 'portrait-cw' || settings.orientation === 'portrait-ccw' ? settings.orientation : 'landscape') +
       '<div class="hint">For a TV on its side. Upside down? Pick the other portrait option.</div></div>' +
       '<div class="field"><span>Auto photo mode</span>' + seg('autoPhotoMinutes', autoPhotoOptions(), String(+settings.autoPhotoMinutes || 0)) +
       '<div class="hint">After this long with no button pressed. Any button brings the dashboard back.</div></div>' +
-      '<div class="btn-row">' +
-      '<button type="button" class="btn focusable btn-left" data-action="refresh">' + icon('refresh') + 'Refresh now</button>' +
-      '<button type="button" class="btn focusable" data-action="close">Cancel</button>' +
-      '<button type="button" class="btn primary focusable" data-action="save-settings">Save</button></div>' +
-      '</form>');
+      '</form>';
+    fillIcons(box);
+    Nav.prepInputs(box); // no pop-up keyboard until OK is pressed on a text box
+    box.scrollTop = 0;
+  }
+
+  // A text box saves when you leave it (or press Enter on the TV keyboard).
+  document.addEventListener('change', function (e) {
+    var f = $('settingsForm');
+    if (f && f.contains(e.target)) saveSettings();
+  });
+
+  // On/off buttons (any mix) for what photo mode shows along the top.
+  function piToggle(key, label) {
+    var on = !!(settings.photoInfo || {})[key];
+    return '<button type="button" class="btn focusable" data-action="pi-toggle" data-key="' + key + '" aria-pressed="' + on + '">' +
+      icon(on ? 'check' : 'plus') + label + '</button>';
   }
 
   function autoPhotoOptions() {
@@ -1226,19 +1305,24 @@
 
   function saveSettings() {
     var f = $('settingsForm');
+    if (!f) return;
     var val = function (n) { return f.elements[n].value.trim(); };
     var next = {
       apiUrl: val('apiUrl'),
       apiKey: val('apiKey'),
       weatherCity: val('weatherCity'),
       slideSeconds: clamp(parseInt(val('slideSeconds'), 10) || 30, 5, 3600),
-      use24h: segValue('use24h') === '1',
-      tempUnit: segValue('tempUnit') || 'celsius',
-      kenBurns: segValue('kenBurns') !== '0',
-      orientation: segValue('orientation') || 'landscape',
-      autoPhotoMinutes: Math.max(0, parseFloat(segValue('autoPhotoMinutes')) || 0),
-      clockFont: segValue('clockFont') || 'outfit'
+      use24h: segValue('use24h', f) === '1',
+      tempUnit: segValue('tempUnit', f) || 'celsius',
+      kenBurns: segValue('kenBurns', f) !== '0',
+      orientation: segValue('orientation', f) || 'landscape',
+      autoPhotoMinutes: Math.max(0, parseFloat(segValue('autoPhotoMinutes', f)) || 0),
+      photoFit: segValue('photoFit', f) === 'fill' ? 'fill' : 'fit',
+      photoInfo: {}
     };
+    var pis = f.querySelectorAll('[data-action="pi-toggle"]');
+    for (var pi = 0; pi < pis.length; pi++) next.photoInfo[pis[pi].getAttribute('data-key')] = pis[pi].getAttribute('aria-pressed') === 'true';
+    var fitChanged = next.photoFit !== (settings.photoFit === 'fill' ? 'fill' : 'fit');
     var rotChanged = next.orientation !== (settings.orientation || 'landscape');
     if (next.apiUrl && !/^https:\/\//i.test(next.apiUrl)) { toast('The Apps Script URL should start with https://'); return; }
     var apiChanged = next.apiUrl !== settings.apiUrl || next.apiKey !== settings.apiKey;
@@ -1247,13 +1331,10 @@
     Object.assign(stored, next);
     lsSet(LS.settings, stored);
     Object.assign(settings, next);
-    closeModal();
-    toast('Settings saved');
-    applyClockFont();
-    if (rotChanged) {
-      applyOrientation(true);
-      if (show.photos.length) setTimeout(function () { showPhoto(1); }, 300); // refit photo to the new shape
-    }
+    toast('Saved');
+    if (rotChanged) applyOrientation(true);
+    if ((rotChanged || fitChanged) && show.photos.length) setTimeout(function () { showPhoto(1); }, 300); // refit photo
+    renderPhotoInfo();
     tick(true);
     if (weatherChanged) loadWeather();
     if (apiChanged) {
@@ -1383,10 +1464,11 @@
     var next = slides[1 - show.layer], cur = slides[show.layer];
     var aspect = p.w && p.h ? p.w / p.h : 16 / 9;
     var L = logicalSize(), screenAspect = L.w / L.h;
-    // Fill the screen when the photo's shape is close to the screen's; otherwise show the
-    // whole photo over a blurred copy (portrait photos on a landscape TV and vice versa).
+    // "Whole photo" (default): never crop, zoom or stretch — the photo keeps its own shape and
+    // any gap is filled with a blurred copy of itself. "Fill screen": crop to fill when the
+    // photo's shape is close to the screen's, otherwise fall back to the whole photo.
     var ratio = aspect / screenAspect;
-    var contain = ratio < 0.7 || ratio > 1.45;
+    var contain = settings.photoFit !== 'fill' || ratio < 0.7 || ratio > 1.45;
     var img = next.querySelector('.slide-img'), bg = next.querySelector('.slide-bg');
     next.classList.toggle('contain', contain);
     img.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
@@ -1422,7 +1504,12 @@
   var photoReturnFocus = null, photoExitAt = 0;
   function enterPhotoMode(auto) {
     if (MOBILE || body.classList.contains('photo-mode')) return;
-    photoReturnFocus = document.activeElement;
+    // If the highlight was already hidden (idle), there's nothing to go back to: the next arrow
+    // press brings the highlight back where it last was.
+    var a = document.activeElement;
+    photoReturnFocus = a && a !== document.body ? a : null;
+    ensureThisMonth();
+    renderPhotoInfo();
     body.classList.add('photo-mode');
     Nav.blur();
     pushLayer('photo', function () {
@@ -1454,6 +1541,18 @@
     return false;
   });
 
+  // ------------------------------------------------------------------ full refresh
+  // Reloads calendar, tasks, meals, groceries, weather and re-reads the photo album.
+  // Runs by itself every hour (quietly), and from the refresh icon on Home.
+  function refreshAll(quiet) {
+    if (!quiet) toast('Refreshing…');
+    state.monthCache = {}; state.mealDates = {};
+    loadDashboard(); loadPhotos(true); loadWeather();
+    if (ui.page === 'month') loadMonth(true);
+    if (ui.page === 'meals') ensureWeekLoaded();
+    if (body.classList.contains('photo-mode')) ensureThisMonth();
+  }
+
   // ------------------------------------------------------------------ click / OK actions
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-action]');
@@ -1465,18 +1564,13 @@
         if (show.photos.length) showPhoto(1);
         else toast(mode() === 'google' ? 'No photos yet — add a shared album link in the Apps Script' : 'Connect Google Photos in Settings first');
         break;
-      case 'refresh': // "Refresh now" in Settings: reload calendar, tasks, meals, groceries, weather and photos
-        closeModal();
-        toast('Refreshing…');
-        state.monthCache = {}; state.mealDates = {};
-        loadDashboard(); loadPhotos(true); loadWeather(); // Refresh re-reads the album too
-        if (ui.page === 'month') loadMonth(true);
-        if (ui.page === 'meals') ensureWeekLoaded();
+      case 'refresh': // refresh icon on Home
+        refreshAll(false);
+        el.classList.remove('spin'); void el.offsetWidth; el.classList.add('spin');
         break;
-      case 'settings': openSettings(); break;
+      case 'settings': goToPage('settings', true); break;
       case 'add-task': openAddTask(); break;
       case 'submit-task': submitTask(); break;
-      case 'save-settings': saveSettings(); break;
       case 'close': closeModal(); break;
       case 'toggle': toggleTodo(el); break;
       case 'delete': deleteTodo(el); break;
@@ -1510,10 +1604,18 @@
       case 'seg': {
         var sibs = el.parentNode.querySelectorAll('[data-action="seg"]');
         for (var i = 0; i < sibs.length; i++) sibs[i].setAttribute('aria-pressed', String(sibs[i] === el));
+        if (el.closest('#settingsForm')) saveSettings(); // Settings window: a choice saves at once
         if (el.getAttribute('data-name') === 'allday') { // all-day events have no times
           var tf = sheet.querySelectorAll('.ev-time-field');
           for (var k = 0; k < tf.length; k++) tf[k].hidden = el.getAttribute('data-val') === '1';
         }
+        break;
+      }
+      case 'pi-toggle': {
+        var on = el.getAttribute('aria-pressed') !== 'true';
+        el.setAttribute('aria-pressed', String(on));
+        el.querySelector('.ic').outerHTML = icon(on ? 'check' : 'plus');
+        saveSettings();
         break;
       }
     }
@@ -1643,7 +1745,7 @@
   // ------------------------------------------------------------------ start
   restoreCache();
   if (mode() === 'local') { mergeMeals(objToMealList(lsGet(LS.meals, {}))); state.groceries = lsGet(LS.groceries, []); }
-  showPage('home');
+  showPage('home', true);
   tick(true);
   setInterval(tick, 1000);
   renderTodos(true);
@@ -1658,4 +1760,5 @@
   setInterval(loadDashboard, Math.max(1, rm.dashboard || 3) * 60e3);
   setInterval(function () { loadPhotos(true); }, Math.max(30, rm.photos || 180) * 60e3); // re-read the album for new photos
   setInterval(loadWeather, Math.max(10, rm.weather || 30) * 60e3);
+  setInterval(function () { refreshAll(true); }, 60 * 60e3); // full refresh every hour, album included
 })();

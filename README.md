@@ -2,7 +2,8 @@
 
 A home dashboard for the **Mi Box 4K** (or any Android TV box), hosted free on GitHub Pages.
 
-Three pages, switched from the bar at the bottom:
+Four windows, listed in the bar at the bottom. Just **highlight** one with ◀ ▶ and it opens; no OK needed.
+Pressing ▼ from inside a window always lands on that window's own tab, and **Back** returns to Home.
 
 1. **Home**: big clock, weather, a 7-day calendar agenda (public holidays hidden), the to-do list (**Google Tasks**) and the **next two meals**.
    - Until 10am it shows breakfast and lunch.
@@ -10,6 +11,7 @@ Three pages, switched from the bar at the bottom:
    - After 9pm it shows tomorrow's breakfast and lunch.
 2. **Month**: a full month calendar. Press OK on a day to see all its events.
 3. **Meals**: a Monday–Sunday meal planner with the **grocery list** beside it.
+4. **Settings**: every choice saves the moment you pick it (text boxes save when you leave them), so there's no Save button.
 
 The meal plan and grocery list live in a **Google Sheet you share with your family**. Anyone can edit it from the Google Sheets app on their phone, or from the TV, and it syncs both ways.
 You can also **add, edit and delete calendar events** from the dashboard: use **Add event** on Home or on a Month day, or **Edit** in an event's details.
@@ -44,7 +46,7 @@ The TV never signs in to Google. A small Apps Script in **your** Google account 
 ### 1. Make a Google Photos album for the TV
 1. In Google Photos, create an album (for example "TV") and add photos. Landscape photos look best.
 2. **Share → Create link → Copy.** Keep the link (`https://photos.app.goo.gl/…`).
-   New photos you add to this album show up within about 3 hours, or straight away with **Settings → Refresh now**.
+   New photos you add to this album show up within the hour (everything refreshes by itself every hour), or straight away with the **refresh icon** at the bottom of Home.
 
 ### 2. Create the Apps Script backend
 The backend is two files: **`Settings.gs`** (your key, album link and options) and **`Code.gs`** (the logic).
@@ -74,7 +76,7 @@ When ManiBoard is updated you only replace `Code.gs`, so your settings are never
 - **Meals and groceries:** open the sheet link from step 5 → **Share** → add your partner's Gmail as **Editor**. You both install the **Google Sheets** app and open that sheet.
   - **Meals tab:** one row per day (rows for the coming weeks are added automatically). Type dishes under *Breakfast / Lunch / Evening snack / Dinner*.
   - **Groceries tab:** type an item in the *Item* column, and tick *Bought* when you've got it.
-  - Changes reach the TV within about 3 minutes, or immediately with **Settings → Refresh now**. Changes made on the TV appear in the sheet straight away.
+  - Changes reach the TV within about 3 minutes, or immediately with the **refresh icon** at the bottom of Home. Changes made on the TV appear in the sheet straight away.
 - **Calendar:** your partner opens **Google Calendar → Settings → Share with specific people → your Gmail → See all event details**. Accept the email you receive, and her events show on the TV with her calendar's colour. Public-holiday calendars are hidden. To also hide birthdays, add `'#contacts@'` to `EXCLUDE_CALENDARS` in `Settings.gs`.
 - **To-do:** stays in **your** Google Tasks, because Google Tasks can't be shared between accounts. Use the shared Groceries list for things you both need to see.
 - **Editing events:** new events go into your own calendars (your main calendar is the default). Only single-day, non-repeating events can be edited from the dashboard. Repeating and multi-day events show *"change it in Google Calendar"*.

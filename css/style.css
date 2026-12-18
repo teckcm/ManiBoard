@@ -17,6 +17,8 @@
   --radius: 1.4rem;
   --safe-x: 3.6rem;   /* TV overscan safe area */
   --safe-y: 2.8rem;
+  --clock-font: Poppins, Outfit, Manrope, sans-serif;   /* the clock: rounded, thin */
+  --clock-weight: 200;
 }
 
 html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); }
@@ -91,8 +93,43 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .left { display: flex; flex-direction: column; justify-content: space-between; gap: 1.6rem; min-height: 0; }
 .right { display: flex; flex-direction: column; gap: 1.6rem; min-height: 0; }
 
+/* Home is compact: a narrow column of lighter panels that only take the room their
+   content needs, so most of the screen stays photo. (Phones override this further down.) */
+.page-home { grid-template-columns: minmax(0, 1fr) 33rem; }
+.page-home .right { gap: 1.2rem; }
+.page-home .panel { background: rgba(13, 15, 19, 0.52); }
+.page-home .cal-panel, .page-home .todo-panel { flex: 0 1 auto; }
+.page-home .cal-panel { max-height: 48%; }
+.page-home .right .scroll { flex: 0 1 auto; padding: 0.2rem 0.7rem 1rem; }
+.page-home .right .panel-head { padding: 1.1rem 1.4rem 0.3rem; }
+.page-home .right .panel-title { font-size: 1.05rem; }
+.page-home .right .panel-sub { font-size: 1.05rem; }
+.page-home .day-label { font-size: 1rem; padding: 0.8rem 0.7rem 0.25rem; }
+.page-home .event { gap: 0.8rem; padding: 0.45rem 0.7rem; border-radius: 0.8rem; }
+.page-home .ev-time { width: 5.4rem; font-size: 1.1rem; padding-top: 0.1rem; }
+.page-home .ev-time small { font-size: 0.95rem; }
+.page-home .ev-title { font-size: 1.3rem; -webkit-line-clamp: 1; }
+.page-home .ev-meta { font-size: 1.05rem; margin-top: 0.05rem; }
+.page-home .todo { gap: 0.9rem; padding: 0.5rem 0.7rem; }
+.page-home .check { width: 1.7rem; height: 1.7rem; }
+.page-home .check .ic { font-size: 1.1rem; }
+.page-home .todo-title { font-size: 1.3rem; }
+.page-home .todo-due { font-size: 0.95rem; padding: 0.15rem 0.55rem; }
+.page-home .todo-del { min-width: 2.6rem; height: 2.6rem; }
+.page-home .todo-section { font-size: 0.95rem; margin: 0.6rem 0.7rem 0.2rem; padding-top: 0.6rem; }
+.page-home .right .add-btn { margin: 0.1rem 1.2rem 1.1rem; padding: 0.6rem 1.1rem; font-size: 1.15rem; }
+.page-home .right .add-btn .ic { font-size: 1.35rem; }
+.page-home .right .empty { font-size: 1.2rem; padding: 0.8rem 0.7rem; }
+.page-home .right .empty strong { font-size: 1.35rem; }
+/* Next meals sits at the bottom of the right column, as compact as the panels above it */
+.page-home .right .next-meals { flex: none; max-width: none; }
+.page-home .right .meal-tiles { gap: 0.6rem; padding: 0.1rem 0.8rem 0.9rem; }
+.page-home .right .meal-tile { padding: 0.6rem 0.8rem; gap: 0.15rem; border-radius: 0.8rem; }
+.page-home .right .meal-slot { font-size: 0.9rem; }
+.page-home .right .meal-dish { font-size: 1.3rem; -webkit-line-clamp: 1; }
+
 /* Busier pages get a darker scrim so text stays readable over photos */
-body.on-month .scrim, body.on-meals .scrim { background: rgba(0, 0, 0, 0.55); }
+body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background: rgba(0, 0, 0, 0.55); }
 
 /* ---------- Clock / date / weather ---------- */
 .hero { text-shadow: 0 0.15rem 1.6rem rgba(0, 0, 0, 0.45); }
@@ -235,6 +272,55 @@ body.on-month .scrim, body.on-meals .scrim { background: rgba(0, 0, 0, 0.55); }
 }
 .mini-clock small { display: block; font-family: Manrope, sans-serif; font-size: 1.4rem; font-weight: 600; color: var(--muted); margin-top: 0.4rem; }
 .photo-mode .mini-clock { opacity: 1; }
+
+/* Optional cards along the top in photo mode (Settings → Show in photo mode). Kept small,
+   see-through and soft so they sit on the photo without covering it. */
+.photo-info {
+  position: fixed; top: calc(var(--safe-y) * 0.7); left: var(--safe-x); right: var(--safe-x);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  opacity: 0; transition: opacity 0.8s ease; pointer-events: none;
+}
+.photo-mode .photo-info { opacity: 0.9; }
+/* left: one small card below another */
+.pi-left { display: flex; flex-direction: column; gap: 0.6rem; width: 23rem; min-width: 0; }
+.pi-card {
+  min-width: 0; box-sizing: border-box;
+  padding: 0.6rem 0.9rem 0.65rem; border-radius: 0.9rem;
+  background: rgba(8, 10, 13, 0.42); border: 1px solid rgba(255, 255, 255, 0.07);
+  text-shadow: 0 0.1rem 0.6rem rgba(0, 0, 0, 0.55);
+}
+.pi-head { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(244, 240, 232, 0.6); margin-bottom: 0.2rem; }
+.pi-row { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; font-size: 1.05rem; line-height: 1.45; }
+.pi-row[style]::before { content: ''; width: 0.5rem; height: 0.5rem; flex: none; border-radius: 50%; background: var(--c); align-self: center; }
+.pi-time { flex: none; font-weight: 700; color: rgba(244, 240, 232, 0.72); font-variant-numeric: tabular-nums; }
+.pi-text { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255, 255, 255, 0.92); }
+.photo-mode.pi-on .scrim { opacity: 0.35; background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 22%); }
+.mobile .photo-info { display: none; }
+/* Mini month calendar: pushed to the top-right corner, after the other cards */
+/* Month calendar card: a big square with today's date, the month grid beside it */
+.pi-cal { flex: 0 0 auto; margin-left: auto; display: flex; align-items: stretch; gap: 1rem; padding: 0.8rem; }
+.pi-today {
+  width: 14rem; flex: none; box-sizing: border-box; border-radius: 0.8rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(245, 185, 74, 0.88); color: var(--accent-ink); text-shadow: none;
+}
+.pt-wd { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pt-day { font-family: var(--clock-font); font-weight: 300; font-size: 7.5rem; line-height: 1; margin: 0.2rem 0 0.1rem; font-variant-numeric: tabular-nums; }
+.pt-mo { font-size: 1.25rem; font-weight: 700; }
+.pi-month { display: flex; flex-direction: column; }
+.pi-cal .pi-head { font-size: 0.9rem; margin-bottom: 0.3rem; }
+.pi-grid { display: grid; grid-template-columns: repeat(7, 2.5rem); row-gap: 0.15rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pi-grid b { font-size: 0.85rem; font-weight: 700; color: rgba(244, 240, 232, 0.5); padding-bottom: 0.15rem; }
+.pi-grid span { position: relative; z-index: 0; font-size: 1.1rem; font-weight: 600; line-height: 2.1rem; height: 2.2rem; color: rgba(255, 255, 255, 0.9); }
+.pi-grid span.out { color: rgba(244, 240, 232, 0.28); }
+.pi-grid span.today { color: var(--accent-ink); font-weight: 800; }
+/* today in the grid: a filled square */
+.pi-grid span.today::before {
+  content: ''; position: absolute; top: 0; left: 0.15rem; right: 0.15rem; bottom: 0;
+  border-radius: 0.45rem; background: var(--accent); z-index: -1;
+}
+.pi-grid i { position: absolute; left: 50%; bottom: 0.1rem; width: 0.34rem; height: 0.34rem; margin-left: -0.17rem; border-radius: 50%; background: var(--c, var(--accent)); }
+.pi-grid span.today i { background: var(--accent-ink); }
 
 .night-dim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 3s ease; z-index: 40; }
 
@@ -488,12 +574,6 @@ body.mobile {
 .mobile .toast { bottom: 9rem; white-space: normal; text-align: center; max-width: 85vw; }
 .mobile .mt-day { justify-content: flex-start; }
 
-/* ---------- Clock font picker (Settings) ---------- */
-.seg.fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
-.seg.fonts .btn { flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.6rem; }
-.fsample { font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.seg.fonts small { font-size: 1.05rem; font-weight: 600; color: var(--muted); }
-.mobile .seg.fonts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ---------- To-do: Completed section ---------- */
 .todo-section {
@@ -503,3 +583,31 @@ body.mobile {
 }
 .todo-section span { font-size: 1.05rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--faint); }
 .btn-row .btn-left { margin-right: auto; }
+
+/* ---------- Window 4: Settings ---------- */
+.page-settings { display: flex; justify-content: center; }
+.settings-panel { flex: 0 1 78rem; }
+.settings-panel .page-head .panel-sub { margin-left: 0.4rem; }
+#settingsBody { padding: 0.4rem 2.2rem 2rem; }
+#settingsBody .lead { margin: 0 0 1.6rem; color: var(--muted); font-size: 1.35rem; }
+.field-hint { margin: -0.6rem 0 1.4rem; }
+.portrait .settings-panel { flex: 1; }
+.mobile .page-settings { flex-direction: column; }
+.mobile .settings-panel { flex: none; width: auto; }
+.mobile #settingsBody { padding: 0.4rem 1.4rem 1.4rem; }
+.mobile .settings-panel .page-head .panel-sub { display: none; }
+/* four window tabs: icon-only on phones would hide which is which, so keep labels small */
+.mobile .tab { font-size: 1.05rem; }
+
+/* ---------- Refresh / photo mode / next photo icons (Home, beside the greeting) ---------- */
+.greet-row { display: flex; align-items: center; gap: 0.8rem; }
+.greet-row .greeting { margin-right: 0.4rem; }
+.hero-icon {
+  width: 3.2rem; height: 3.2rem; flex: none; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(13, 15, 19, 0.45); border: 1px solid var(--line); color: var(--muted); font-size: 1.6rem;
+}
+.hero-icon:focus, .hero-icon:hover { color: var(--text); transform: scale(1.08); }
+.hero-icon.spin .ic { animation: spin 0.9s ease-in-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mobile .hero-icon[data-action="photo-mode"], .mobile .hero-icon[data-action="next-photo"] { display: none; } /* phones have no slideshow */
