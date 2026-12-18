@@ -611,3 +611,14 @@ body.mobile {
 .hero-icon.spin .ic { animation: spin 0.9s ease-in-out; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .mobile .hero-icon[data-action="photo-mode"], .mobile .hero-icon[data-action="next-photo"] { display: none; } /* phones have no slideshow */
+
+/* ---------- Mic button beside text boxes ---------- */
+.input-row { display: flex; align-items: center; gap: 0.8rem; }
+.input-row .input { flex: 1; min-width: 0; }
+.mic-btn {
+  width: 4.4rem; height: 4.4rem; flex: none; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); color: var(--text); font-size: 1.9rem;
+}
+.mic-btn.listening { background: var(--danger); border-color: var(--danger); color: #fff; animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 0.7rem rgba(255, 123, 107, 0.25); } }

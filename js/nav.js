@@ -176,15 +176,21 @@
       el.setAttribute('inputmode', 'none');
     }
   }
+  // Three ways to get the TV keyboard up, because Android TV WebViews differ:
+  //  1. Fully Kiosk's "echo tap" after OK is a real tap on the box — the surest trigger —
+  //     so swallowEcho() lets it through for this box (keyboardFor).
+  //  2. Re-focus the box a moment later (an instant blur+focus counts as "nothing happened").
+  //  3. Ask Fully Kiosk to show its keyboard (needs Fully's JavaScript Interface switched on).
+  var keyboardFor = null;
   function openKeyboard(el) {
     if (el.getAttribute('inputmode') !== 'none') return false; // keyboard already allowed
     el.blur(); // (this also resets inputmode to none via the focusout handler below)
     el.setAttribute('inputmode', el.getAttribute('data-im') || 'text');
-    // Re-focus a moment later: on Android TV an instant blur+focus counts as "nothing
-    // happened" and the keyboard never appears.
+    keyboardFor = el;
     setTimeout(function () {
-      el.focus();
+      if (document.activeElement !== el) el.focus();
       try { var n = el.value.length; el.setSelectionRange(n, n); } catch (e) { /* not supported */ }
+      try { if (window.fully && typeof window.fully.showKeyboard === 'function') window.fully.showKeyboard(); } catch (e) { /* no JS interface */ }
     }, 80);
     return true;
   }
@@ -256,6 +262,9 @@
   var lastKeyActivate = 0;
   function swallowEcho(e) {
     if (e.isTrusted && Date.now() - lastKeyActivate < 700) {
+      // ...except the echo tap on a text box OK just switched the keyboard on for: that real
+      // tap is what makes the TV keyboard appear.
+      if (keyboardFor && e.target === keyboardFor && keyboardFor.getAttribute('inputmode') !== 'none') return;
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -279,6 +288,13 @@
     setScope: function (el) { scope = el || null; },
     setRotation: function (deg) { rotation = deg || 0; },
     prepInputs: prepInputs,
+    // Bring the keyboard up on a text box from code (used by the mic button).
+    openKeyboard: function (el) {
+      if (touchMode || isPickerField(el)) { el.focus(); return; }
+      if (!el.hasAttribute('data-im')) el.setAttribute('data-im', el.getAttribute('inputmode') || 'text');
+      el.setAttribute('inputmode', 'none');
+      openKeyboard(el);
+    },
     setTouchMode: function (on) { touchMode = !!on; },
     getScope: function () { return scope; },
     forget: function () { lastFocused = null; },
