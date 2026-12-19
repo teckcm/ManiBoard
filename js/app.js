@@ -177,6 +177,7 @@
   function openModal(html) {
     var wasOpen = !modal.hidden;
     sheet.innerHTML = html;
+    groupTextFields(sheet);
     fillIcons(sheet);
     Nav.prepInputs(sheet); // no pop-up keyboard until OK is pressed on a text box
     modalOpenedAt = Date.now();
@@ -195,6 +196,26 @@
     setTimeout(function () { Nav.focusDefault(); }, 40);
   }
   function closeModal() { if (!modal.hidden) closeTop(); }
+
+  // On the TV a text box must never hold the highlight itself: while a text box is focused,
+  // the TV keeps the OK press to itself and the page never hears it. So each text box's
+  // field becomes a block that holds the highlight, and OK on it opens the on-screen keyboard.
+  function groupTextFields(root) {
+    if (MOBILE) return;
+    var inputs = root.querySelectorAll('.field input.input:not([type="date"]):not([type="time"])');
+    for (var i = 0; i < inputs.length; i++) {
+      var field = inputs[i].closest('.field');
+      if (field.hasAttribute('data-group')) continue;
+      field.setAttribute('data-group', '');
+      field.setAttribute('data-text', '');
+      field.setAttribute('tabindex', '0');
+      field.setAttribute('aria-label', field.firstChild ? field.firstChild.textContent : 'Text');
+      if (inputs[i].hasAttribute('data-autofocus')) { // the dialog opens on the box, not inside it
+        inputs[i].removeAttribute('data-autofocus');
+        field.setAttribute('data-autofocus', '');
+      }
+    }
+  }
 
   // ---- On-screen keyboard (TV) ---------------------------------------------------------
   // The TV's own keyboard never appears after a remote OK press, so text boxes on the TV use
@@ -605,7 +626,7 @@
     for (var i = 0; i < weeks * 7; i++) {
       var d = addDays(gs, i), inMonth = d.getMonth() === ms.getMonth();
       var evs = inMonth && mode() !== 'local' ? eventsOnDay(events, d) : [];
-      html += '<span class="' + (inMonth ? '' : 'out') + '">' + d.getDate() +
+      html += '<span class="' + (inMonth ? '' : 'out') + (ymd(d) === today ? ' ring' : '') + '">' + d.getDate() +
         (evs.length ? '<i style="--c:' + safeColor(evs[0].color) + '"></i>' : '') + '</span>';
     }
     return html + '</div></div></div>';

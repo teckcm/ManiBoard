@@ -61,13 +61,16 @@
 
   function candidates(cur) {
     var root = scope || document;
-    var inside = scope ? null : activeGroup;
+    var inside = activeGroup && root.contains(activeGroup) ? activeGroup : null; // groups work inside dialogs too
     var all = root.querySelectorAll(SELECTOR + ', ' + GROUP), out = [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (inside) {
         if (el === inside || !inside.contains(el)) continue;   // inside a group: only its items
-      } else if (!scope && parentGroup(el)) continue;          // outside: a group's items are hidden behind it
+      } else {
+        var pg = parentGroup(el);
+        if (pg && root.contains(pg)) continue;                 // outside: a group's items are hidden behind it
+      }
       if (isVisible(el) && reachable(el, cur)) out.push(el);
     }
     return out;
@@ -98,8 +101,8 @@
   // Keep track of which group the highlight is in, however it got there (arrows, a click,
   // or the page moving it after a list refresh).
   document.addEventListener('focusin', function (e) {
-    if (scope) return;
     var t = e.target;
+    if (scope && !scope.contains(t)) return;
     if (isGroup(t)) { activeGroup = null; return; }
     var g = parentGroup(t);
     activeGroup = g;
@@ -188,7 +191,7 @@
       if (s !== null && s < bestScore) { best = list[i]; bestScore = s; }
     }
     // Nothing further that way inside the group → step out to the next thing beyond it.
-    if (!best && activeGroup && !scope) {
+    if (!best && activeGroup && (!scope || scope.contains(activeGroup))) {
       var g = activeGroup;
       activeGroup = null;
       var ga = rectOf(g), outer = candidates(g);

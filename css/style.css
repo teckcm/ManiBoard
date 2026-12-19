@@ -627,15 +627,15 @@ body.mobile {
 .panel[data-group][tabindex]:focus .panel-sub { display: none; }
 /* the panel you're inside keeps a soft outline so you know where you are */
 .panel[data-group]:focus-within:not(:focus) { box-shadow: 0 0 0 0.12rem rgba(245, 185, 74, 0.45), 0 1.2rem 3.5rem rgba(0, 0, 0, 0.28); }
-#settingsBody .field[data-group] { border-radius: 1rem; padding: 0.55rem 0.8rem 0.7rem; margin: 0 -0.8rem 0.6rem; }
-#settingsBody .field[data-group]:focus > span::after { content: ' · OK to change'; color: var(--accent); letter-spacing: 0.04em; }
+#settingsBody .field[data-group], .sheet .field[data-group] { border-radius: 1rem; padding: 0.55rem 0.8rem 0.7rem; margin: 0 -0.8rem 0.6rem; }
+#settingsBody .field[data-group]:focus > span::after, .sheet .field[data-group]:focus > span::after { content: ' · OK to change'; color: var(--accent); letter-spacing: 0.04em; }
 .app-version { margin-top: 1.6rem; }
 /* grid numbers stay readable where they sit over the solid date */
 .pi-cal .pi-grid span, .pi-cal .pi-grid b, .pi-cal .pi-head {
   text-shadow: 0 0 0.35rem rgba(0, 0, 0, 0.95), 0 0 0.12rem rgba(0, 0, 0, 0.95);
 }
 .pi-cal .pi-grid span.today { text-shadow: none; }
-#settingsBody .field[data-group][data-text]:focus > span::after { content: ' · OK to type'; }
+#settingsBody .field[data-group][data-text]:focus > span::after, .sheet .field[data-group][data-text]:focus > span::after { content: ' · OK to type'; }
 
 /* ---------- On-screen keyboard (TV) ---------- */
 .tv-kb {
@@ -673,3 +673,10 @@ body.mobile {
 .kb-key:focus, .kb-key:hover { transform: scale(1.07); box-shadow: 0 0 0 0.24rem #fff, 0 0.5rem 1.6rem rgba(0, 0, 0, 0.5); background-color: rgba(245, 185, 74, 0.28); }
 .kb-key.primary:focus { background: var(--accent); }
 .portrait .tv-kb { width: calc(100% - 3rem); }
+
+/* photo-mode calendar: today gets a very thin circle (no fill) */
+.pi-cal .pi-grid span.ring { color: #fff; font-weight: 800; }
+.pi-cal .pi-grid span.ring::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem;
+  border-radius: 50%; border: 0.08rem solid #fff; box-shadow: 0 0 0.3rem rgba(0, 0, 0, 0.6); box-sizing: border-box; z-index: -1;
+}
