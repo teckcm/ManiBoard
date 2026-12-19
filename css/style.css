@@ -636,3 +636,40 @@ body.mobile {
 }
 .pi-cal .pi-grid span.today { text-shadow: none; }
 #settingsBody .field[data-group][data-text]:focus > span::after { content: ' · OK to type'; }
+
+/* ---------- On-screen keyboard (TV) ---------- */
+.tv-kb {
+  position: fixed; left: 50%; bottom: 2.4rem; z-index: 55; transform: translateX(-50%);
+  width: 86rem; max-width: calc(100% - 4rem); box-sizing: border-box;
+  padding: 1.4rem 1.6rem 1.6rem; border-radius: 1.8rem;
+  background: rgba(18, 21, 27, 0.97); border: 1px solid var(--line); box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6);
+  animation: kbUp 0.18s ease-out;
+}
+@keyframes kbUp { from { transform: translate(-50%, 2rem); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.kb-text {
+  display: flex; align-items: baseline; gap: 1rem; min-height: 3.6rem; margin-bottom: 1rem;
+  padding: 0.8rem 1.2rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.07);
+}
+.kb-label { flex: none; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.kb-value { min-width: 0; font-size: 2rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; }
+.kb-value.placeholder { color: var(--faint); font-weight: 500; }
+.kb-caret { width: 0.18rem; height: 2.2rem; align-self: center; background: var(--accent); animation: caret 1s steps(1) infinite; }
+.kb-value.placeholder + .kb-caret { order: -1; margin-left: 0; }
+@keyframes caret { 50% { opacity: 0; } }
+.kb-keys { display: flex; flex-direction: column; gap: 0.55rem; }
+.kb-row { display: flex; gap: 0.55rem; }
+.kb-key {
+  flex: 1 1 0; min-width: 0; height: 4.6rem; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  border: 1px solid var(--line); border-radius: 0.9rem; background: rgba(255, 255, 255, 0.07);
+  font-size: 1.9rem; font-weight: 600; color: var(--text);
+}
+.kb-key .ic { font-size: 1.6rem; }
+.kb-key.mid { flex-grow: 1.4; font-size: 1.35rem; font-weight: 700; }
+.kb-key.wide { flex-grow: 2; font-size: 1.4rem; font-weight: 700; }
+.kb-key.space { flex-grow: 3.4; font-size: 1.35rem; font-weight: 700; }
+.kb-key.on { border-color: var(--accent); color: var(--accent); }
+.kb-key.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.kb-key:focus, .kb-key:hover { transform: scale(1.07); box-shadow: 0 0 0 0.24rem #fff, 0 0.5rem 1.6rem rgba(0, 0, 0, 0.5); background-color: rgba(245, 185, 74, 0.28); }
+.kb-key.primary:focus { background: var(--accent); }
+.portrait .tv-kb { width: calc(100% - 3rem); }

@@ -16,7 +16,7 @@
   var activeGroup = null;    // the group we are inside, if any
   var scope = null;          // when a modal is open, navigation is trapped inside it
   var lastFocused = null;
-  var hooks = { key: null, back: null, activity: null };
+  var hooks = { key: null, back: null, activity: null, type: null };
   var rotation = 0;          // 90 / -90 when the page is rotated for a portrait-mounted TV
 
   // Element position as the viewer sees it (undoes the page rotation), so ▲ always means "up".
@@ -79,7 +79,7 @@
     var only = g.querySelectorAll(SELECTOR);
     if (only.length === 1 && isTextField(only[0]) && !touchMode) {
       prepInputs(g);
-      if (openKeyboard(only[0])) return true;
+      if (startTyping(only[0])) return true;
     }
     var last = g._lastItem;
     if (last && g.contains(last) && isVisible(last) && focus(last)) return true;
@@ -255,6 +255,13 @@
     }
     try { sink.focus({ preventScroll: true }); } catch (e) { sink.focus(); }
   }
+  // Start typing in a text box. On the TV the page's own on-screen keyboard is used
+  // (hooks.type) — the TV's keyboard only ever appears for a mouse click or tap, never after
+  // a remote OK press. Phones keep their normal keyboard.
+  function startTyping(el) {
+    if (!touchMode && hooks.type) { hooks.type(el); return true; }
+    return openKeyboard(el);
+  }
   function openKeyboard(el) {
     if (el.getAttribute('inputmode') !== 'none') return false; // keyboard already allowed
     focusSink(); // the box loses focus (its inputmode goes back to none via focusout below)
@@ -274,7 +281,7 @@
   // Tapping a text box (touch screens, mouse) should still open the keyboard.
   document.addEventListener('click', function (e) {
     var t = e.target;
-    if (t && t.classList && t.classList.contains('input') && t.getAttribute('inputmode') === 'none') openKeyboard(t);
+    if (t && t.classList && t.classList.contains('input') && t.getAttribute('inputmode') === 'none') startTyping(t);
   });
 
   var DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Up: 'up', Down: 'down', Left: 'left', Right: 'right' };
@@ -312,7 +319,7 @@
     if (isEnter) {
       if (text) {
         // First OK on a text box opens the keyboard; after typing, Enter is handled by the page.
-        if (!e.repeat && openKeyboard(t)) { e.preventDefault(); e.stopImmediatePropagation(); }
+        if (!e.repeat && startTyping(t)) { e.preventDefault(); e.stopImmediatePropagation(); }
         return;
       }
       e.preventDefault();

@@ -195,6 +195,131 @@
     setTimeout(function () { Nav.focusDefault(); }, 40);
   }
   function closeModal() { if (!modal.hidden) closeTop(); }
+
+  // ---- On-screen keyboard (TV) ---------------------------------------------------------
+  // The TV's own keyboard never appears after a remote OK press, so text boxes on the TV use
+  // this one: a panel of keys at the bottom, moved around with the arrows, OK types a key.
+  // Back or Done closes it. Number boxes get a number pad.
+  var kb = { el: null, input: null, prevScope: null, shift: false, sym: false, numeric: false, lastKey: 'q' };
+  var KB_ROWS = [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '\''],
+    ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '-']
+  ];
+  var KB_SYM = [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['@', '#', '&', '/', ':', '_', '=', '+', '%', '?'],
+    ['!', '(', ')', '"', ';', '*', '~', '$', '<', '>'],
+    ['[', ']', '{', '}', '|', '\\', '^', '`', ',', '.']
+  ];
+  function kbKey(k, label, cls) {
+    return '<button type="button" class="kb-key focusable' + (cls ? ' ' + cls : '') + '" data-action="kb" data-k="' + esc(k) + '">' + (label || esc(k)) + '</button>';
+  }
+  function kbRender() {
+    var html = '<div class="kb-text"><span class="kb-label"></span><span class="kb-value"></span><span class="kb-caret"></span></div><div class="kb-keys">';
+    if (kb.numeric) {
+      html += '<div class="kb-row">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map(function (k) { return kbKey(k); }).join('') + '</div>';
+      html += '<div class="kb-row">' + kbKey('back', icon('left') + 'Delete', 'wide') + kbKey('clear', 'Clear', 'wide') + kbKey('done', icon('check') + 'Done', 'wide primary') + '</div>';
+    } else {
+      (kb.sym ? KB_SYM : KB_ROWS).forEach(function (row) {
+        html += '<div class="kb-row">' + row.map(function (k) {
+          var shown = !kb.sym && kb.shift ? k.toUpperCase() : k;
+          return kbKey(shown);
+        }).join('') + '</div>';
+      });
+      html += '<div class="kb-row">' +
+        kbKey('shift', kb.shift ? 'ABC' : 'abc', 'mid' + (kb.shift ? ' on' : '')) +
+        kbKey('sym', kb.sym ? 'abc' : '#+=', 'mid') +
+        kbKey(' ', 'Space', 'space') +
+        kbKey('back', icon('left') + 'Delete', 'mid') +
+        kbKey('clear', 'Clear', 'mid') +
+        kbKey('done', icon('check') + 'Done', 'mid primary') + '</div>';
+    }
+    kb.el.innerHTML = html + '</div>';
+    kbShowText();
+  }
+  function kbShowText() {
+    var inp = kb.input, label = '';
+    var field = inp.closest('.field');
+    if (field && field.firstChild && field.firstChild.textContent) label = field.firstChild.textContent;
+    kb.el.querySelector('.kb-label').textContent = label;
+    var v = kb.el.querySelector('.kb-value');
+    v.textContent = inp.value;
+    v.classList.toggle('placeholder', !inp.value);
+    if (!inp.value) v.textContent = inp.getAttribute('placeholder') || '';
+  }
+  function kbFocusKey(k) {
+    var keys = kb.el.querySelectorAll('.kb-key'), want = null;
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].getAttribute('data-k').toLowerCase() === String(k).toLowerCase()) { want = keys[i]; break; }
+    }
+    Nav.focus(want || keys[0]);
+  }
+  function kbAutoShift() { // capital letter at the start of a task, meal, item or city
+    var n = kb.input.name || kb.input.id;
+    kb.shift = !kb.input.value && n !== 'apiUrl' && n !== 'apiKey';
+  }
+  function openTvKeyboard(input) {
+    if (kb.input) return;
+    if (!kb.el) {
+      kb.el = document.createElement('div');
+      kb.el.className = 'tv-kb';
+      kb.el.setAttribute('role', 'dialog');
+      kb.el.setAttribute('aria-label', 'Keyboard');
+      $('stage').appendChild(kb.el);
+    }
+    kb.input = input;
+    kb.orig = input.value;
+    kb.numeric = (input.getAttribute('data-im') || input.getAttribute('inputmode')) === 'numeric';
+    kb.sym = false;
+    kbAutoShift();
+    kbRender();
+    kb.el.hidden = false;
+    body.classList.add('kb-open');
+    kb.prevScope = Nav.getScope();
+    Nav.setScope(kb.el);
+    pushLayer('kb', closeTvKeyboard);
+    kbFocusKey(kb.numeric ? '1' : kb.lastKey);
+  }
+  function closeTvKeyboard() {
+    var input = kb.input;
+    if (!input) return;
+    kb.input = null;
+    kb.el.hidden = true;
+    body.classList.remove('kb-open');
+    Nav.setScope(kb.prevScope);
+    // Settings boxes save on "change"; dialogs move on to their main button.
+    if (input.value !== kb.orig) { try { input.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { /* old browser */ } }
+    var inSheet = sheet.contains(input), primary = inSheet && sheet.querySelector('.btn.primary');
+    var single = inSheet && sheet.querySelectorAll('input.input:not([type="date"]):not([type="time"])').length === 1;
+    var group = input.closest('[data-group][tabindex]');
+    if (single && primary && input.value.trim()) Nav.focus(primary);       // next OK saves it
+    else if (group) Nav.focus(group);
+    else Nav.focus(input);
+  }
+  function kbPress(k) {
+    var inp = kb.input;
+    if (!inp) return;
+    var max = +inp.getAttribute('maxlength') || 1000;
+    if (k === 'done') { closeTop(); return; }
+    if (k === 'shift') { kb.shift = !kb.shift; kb.sym = false; kbRender(); kbFocusKey('shift'); return; }
+    if (k === 'sym') { kb.sym = !kb.sym; kbRender(); kbFocusKey('sym'); return; }
+    if (k === 'back') inp.value = inp.value.slice(0, -1);
+    else if (k === 'clear') inp.value = '';
+    else if (inp.value.length < max) inp.value += k;
+    inp._edited = true;
+    if (k !== 'back' && k !== 'clear') kb.lastKey = k;
+    var wasShift = kb.shift;
+    if (k.length === 1 && /[a-z]/i.test(k) && kb.shift) kb.shift = false; // one capital, then lower case
+    if (!inp.value) kbAutoShift();
+    if (wasShift !== kb.shift) { kbRender(); kbFocusKey(k === ' ' ? ' ' : k); } else kbShowText();
+  }
+  Nav.on('type', function (input) {
+    if (MOBILE) return false;
+    openTvKeyboard(input);
+    return true;
+  });
   // Clicking the dark backdrop closes the dialog — but not in the first moment after it opened,
   // so a stray tap from the same button press can't close it straight away.
   var modalOpenedAt = 0;
@@ -480,7 +605,7 @@
     for (var i = 0; i < weeks * 7; i++) {
       var d = addDays(gs, i), inMonth = d.getMonth() === ms.getMonth();
       var evs = inMonth && mode() !== 'local' ? eventsOnDay(events, d) : [];
-      html += '<span class="' + (inMonth ? '' : 'out') + (ymd(d) === today ? ' today' : '') + '">' + d.getDate() +
+      html += '<span class="' + (inMonth ? '' : 'out') + '">' + d.getDate() +
         (evs.length ? '<i style="--c:' + safeColor(evs[0].color) + '"></i>' : '') + '</span>';
     }
     return html + '</div></div></div>';
@@ -862,8 +987,8 @@
   function openAddTask() {
     openModal(
       '<h3>New task</h3>' +
-      '<p class="lead">Press OK on the box to bring up the keyboard. Typing is easier from your phone with the Google TV app’s keyboard' +
-      (mode() === 'google' ? ', or add tasks straight in Google Tasks.' : '.') + '</p>' +
+      '<p class="lead">Press OK on the box to type with the on-screen keyboard' +
+      (mode() === 'google' ? ', or add tasks straight in Google Tasks on your phone.' : '.') + '</p>' +
       '<form id="taskForm" autocomplete="off" onsubmit="return false">' +
       '<label class="field"><span>Task</span><input class="input" id="taskTitle" name="taskTitle" maxlength="200" placeholder="e.g. Buy milk" data-autofocus></label>' +
       '<label class="field"><span>Due</span></label>' +
@@ -1257,7 +1382,7 @@
   function renderSettings() {
     var box = $('settingsBody');
     box.innerHTML =
-      '<p class="lead">Saved on this TV only. To type, press OK on a field — or use the keyboard in the Google TV app on your phone.</p>' +
+      '<p class="lead">Saved on this TV only. To type, press OK on a box — an on-screen keyboard opens.</p>' +
       '<form id="settingsForm" autocomplete="off" onsubmit="return false">' +
       '<label class="field"><span>Apps Script URL</span><input class="input" name="apiUrl" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(settings.apiUrl || '') + '"></label>' +
       '<div class="grid2">' +
@@ -1545,6 +1670,11 @@
   // ------------------------------------------------------------------ remote keys (app level)
   Nav.on('key', function (e, dir) {
     var enter = e.key === 'Enter' || e.keyCode === 13 || e.keyCode === 23;
+    if (kb.input && !e.ctrlKey && !e.altKey && !e.metaKey) { // a real keyboard types into the on-screen one too
+      if (e.key && e.key.length === 1) { kbPress(e.key); return true; }
+      if (e.key === 'Backspace') { kbPress('back'); return true; }
+      return false;
+    }
     if (!modal.hidden) return false;
     if (body.classList.contains('photo-mode')) {
       if (dir === 'right') { showPhoto(1); return true; }
@@ -1581,6 +1711,7 @@
         if (show.photos.length) showPhoto(1);
         else toast(mode() === 'google' ? 'No photos yet — add a shared album link in the Apps Script' : 'Connect Google Photos in Settings first');
         break;
+      case 'kb': kbPress(el.getAttribute('data-k')); break;
       case 'refresh': // refresh icon on Home
         refreshAll(false);
         el.classList.remove('spin'); void el.offsetWidth; el.classList.add('spin');
@@ -1657,7 +1788,7 @@
 
     // Auto photo mode after N minutes without input (0 = off). Not while a dialog is open.
     var autoMin = +settings.autoPhotoMinutes || 0;
-    if (autoMin > 0 && modal.hidden && !body.classList.contains('photo-mode') && Date.now() - photoExitAt > 10e3 &&
+    if (autoMin > 0 && modal.hidden && !kb.input && !body.classList.contains('photo-mode') && Date.now() - photoExitAt > 10e3 &&
         Date.now() - lastActivity > autoMin * 60e3) {
       enterPhotoMode(true);
     }
