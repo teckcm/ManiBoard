@@ -671,7 +671,7 @@
       cards.push(card('Coming up', rows));
     }
     if (pi.todos) {
-      cards.push(card('To-do', todos().filter(function (t) { return !t.done; }).slice(0, 3)
+      cards.push(card('To-do', todos().filter(function (t) { return !t.done; })
         .map(function (t) { return { x: t.title }; })));
     }
     if (pi.meals) {
