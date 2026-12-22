@@ -615,11 +615,32 @@
 
   // Small month calendar for the top-right corner in photo mode: today ringed, and a coloured
   // dot under days that have events (whole month once loaded, otherwise the coming week).
+  // Size today's big date so the widest date sits exactly 30px from the left and right edges
+  // of the calendar square (or top and bottom, if that is tighter), centred.
+  var BIG_DATE_GAP = 30;
+  function fitBigDate() {
+    var num = document.querySelector('.pi-today .pt-num'), card = num && num.closest('.pi-cal');
+    if (!num || !card || !card.offsetWidth) return;
+    // One size for every date: measured on "06", the widest date, so it gets exactly the 30px
+    // gap and every other date (11, 22…) uses the same size, centred.
+    var text = num.textContent;
+    num.style.fontSize = '100px'; // measure at a known size (offset sizes ignore the portrait rotation)
+    num.textContent = '06';
+    var w = num.offsetWidth, h = num.offsetHeight;
+    num.textContent = text;
+    if (!w || !h) return;
+    var fs = 100 * Math.min((card.offsetWidth - 2 * BIG_DATE_GAP) / w, (card.offsetHeight - 2 * BIG_DATE_GAP) / h);
+    num.style.fontSize = Math.max(10, Math.floor(fs)) + 'px';
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBigDate); // the clock font may arrive late
+  window.addEventListener('resize', function () { setTimeout(fitBigDate, 100); });
+
   function miniMonth() {
     var now = new Date(), ms = new Date(now.getFullYear(), now.getMonth(), 1), gs = mondayOf(ms);
     var c = state.monthCache[monthKey(ms)], events = c ? c.events : state.events, today = ymd(now);
     // One square: today's date as a big number filling it, with the month grid laid over the top.
-    var html = '<div class="pi-card pi-cal"><div class="pi-today" aria-hidden="true">' + now.getDate() + '</div>' +
+    // Two digits for every date (05, 22) so all dates look the same and fill the square alike.
+    var html = '<div class="pi-card pi-cal"><div class="pi-today" aria-hidden="true"><span class="pt-num">' + pad(now.getDate()) + '</span></div>' +
       '<div class="pi-month"><div class="pi-head">' + esc(ms.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</div><div class="pi-grid">';
     for (var k = 0; k < 7; k++) html += '<b>' + esc(addDays(gs, k).toLocaleDateString(undefined, { weekday: 'narrow' })) + '</b>';
     var weeks = Math.ceil((((ms.getDay() + 6) % 7) + new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate()) / 7);
@@ -643,6 +664,25 @@
       .then(function (j) { state.monthCache[key] = { at: Date.now(), events: j.events || [] }; renderPhotoInfo(); })
       .catch(function () { /* the coming week from the dashboard still shows */ })
       .then(function () { thisMonthLoading = false; });
+  }
+
+  function photoWeatherHtml() {
+    if (!lastWeather || !String(settings.weatherCity || '').trim()) return '';
+    var w = lastWeather.w, c = w.current || {}, d = w.daily || {}, info = wmo(c.weather_code, c.is_day !== 0);
+    var hi = d.temperature_2m_max, lo = d.temperature_2m_min, codes = d.weather_code, days = d.time || [];
+    var html = '<div class="pi-card pw"><div class="pw-now"><span class="pw-icon">' + icon(info.i) + '</span>' +
+      '<span class="pw-temp">' + Math.round(c.temperature_2m) + '°</span><span class="pw-text"><b>' + esc(info.t) + '</b>' +
+      '<small>' + (hi ? 'H ' + Math.round(hi[0]) + '° · L ' + Math.round(lo[0]) + '° · ' : '') + esc(lastWeather.g.name) + '</small></span></div>';
+    if (days.length > 1) {
+      html += '<div class="pw-days">';
+      for (var i = 1; i < Math.min(days.length, 6); i++) {
+        var di = wmo(codes[i], true), dd = parseYmd(days[i]);
+        html += '<div class="pw-day"><span class="pw-dn">' + esc(dd.toLocaleDateString(undefined, { weekday: 'short' })) + '</span>' +
+          '<span class="pw-di">' + icon(di.i) + '</span><span class="pw-hl"><b>' + Math.round(hi[i]) + '°</b><small>' + Math.round(lo[i]) + '°</small></span></div>';
+      }
+      html += '</div>';
+    }
+    return html + '</div>';
   }
 
   // ---- Photo mode cards: small see-through summaries along the top of the photo ----------
@@ -683,6 +723,11 @@
     var left = cards.join('');
     var html = (left ? '<div class="pi-left">' + left + '</div>' : '') + (pi.calendar ? miniMonth() : '');
     if (box.innerHTML !== html) box.innerHTML = html;
+    fitBigDate();
+    // Weather: bottom-left corner, opposite the clock — now, then the next five days' high / low.
+    var wbox = $('photoWeather'), whtml = pi.weather ? photoWeatherHtml() : '';
+    if (wbox.innerHTML !== whtml) wbox.innerHTML = whtml;
+    body.classList.toggle('pw-on', !!whtml);
     body.classList.toggle('pi-on', !!html);
   }
 
@@ -1417,8 +1462,8 @@
       '</div>' +
       '<div class="hint field-hint">Whole photo shows every picture uncropped and unzoomed, with a soft blurred edge filling any gap. Photo zoom only applies to Fill screen.</div>' +
       '<div class="field"><span>Show in photo mode</span><div class="seg">' +
-        piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('calendar', 'Calendar') + '</div>' +
-      '<div class="hint">Small see-through cards along the top of the photo, with the month calendar in the top-right corner. OK turns each one on or off.</div></div>' +
+        piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('calendar', 'Calendar') + piToggle('weather', 'Weather') + '</div>' +
+      '<div class="hint">Small see-through cards on the photo: events, to-do and meals top-left, the month calendar top-right, weather bottom-left. OK turns each one on or off.</div></div>' +
       '<div class="field"><span>Screen</span>' + seg('orientation',
         [['landscape', 'Landscape'], ['portrait-cw', 'Portrait ↻'], ['portrait-ccw', 'Portrait ↺']],
         settings.orientation === 'portrait-cw' || settings.orientation === 'portrait-ccw' ? settings.orientation : 'landscape') +
@@ -1495,7 +1540,7 @@
     lsSet(LS.settings, stored);
     Object.assign(settings, next);
     toast('Saved');
-    if (rotChanged) applyOrientation(true);
+    if (rotChanged) { applyOrientation(true); setTimeout(fitBigDate, 100); }
     if ((rotChanged || fitChanged) && show.photos.length) setTimeout(function () { showPhoto(1); }, 300); // refit photo
     renderPhotoInfo();
     tick(true);
@@ -1527,7 +1572,10 @@
     return { t: '', i: 'cloud' };
   }
 
+  var lastWeather = null; // { g, w } — also used by the photo-mode weather card
   function renderWeather(g, w) {
+    lastWeather = { g: g, w: w };
+    setTimeout(renderPhotoInfo, 0);
     var c = w.current || {}, d = w.daily || {}, info = wmo(c.weather_code, c.is_day !== 0);
     var hi = d.temperature_2m_max ? Math.round(d.temperature_2m_max[0]) : null;
     var lo = d.temperature_2m_min ? Math.round(d.temperature_2m_min[0]) : null;
@@ -1558,7 +1606,7 @@
     geoP.then(function (g) {
       return fetchJson('https://api.open-meteo.com/v1/forecast?latitude=' + g.lat + '&longitude=' + g.lon +
         '&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min' +
-        '&timezone=auto&forecast_days=1&temperature_unit=' + unit)
+        '&timezone=auto&forecast_days=6&temperature_unit=' + unit)
         .then(function (w) { renderWeather(g, w); lsSet(LS.weather, { g: g, w: w, unit: unit, at: Date.now() }); });
     }).catch(function (err) {
       var c = lsGet(LS.weather, null);

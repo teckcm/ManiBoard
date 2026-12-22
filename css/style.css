@@ -286,8 +286,8 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
 .pi-card {
   min-width: 0; box-sizing: border-box;
   padding: 0.6rem 0.9rem 0.65rem; border-radius: 0.9rem;
-  background: rgba(8, 10, 13, 0.42); border: 1px solid rgba(255, 255, 255, 0.07);
-  text-shadow: 0 0.1rem 0.6rem rgba(0, 0, 0, 0.55);
+  background: rgba(8, 10, 13, 0.2); border: 1px solid rgba(255, 255, 255, 0.06);
+  text-shadow: 0 0.05rem 0.25rem rgba(0, 0, 0, 0.85), 0 0.1rem 0.9rem rgba(0, 0, 0, 0.6); /* text stays readable on a lighter card */
 }
 .pi-head { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(244, 240, 232, 0.6); margin-bottom: 0.2rem; }
 .pi-row { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; font-size: 1.05rem; line-height: 1.45; }
@@ -304,9 +304,9 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
   display: flex; align-items: center; justify-content: center;
 }
 .pi-today {
-  position: absolute; top: 1.6rem; right: 1.6rem; bottom: 1.6rem; left: 1.6rem; z-index: 0;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; /* size set in fitBigDate(): 30px gap */
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--clock-font); font-weight: 400; font-size: 10.5rem; line-height: 1; letter-spacing: -0.02em;
+  font-family: var(--clock-font); font-weight: 400; font-size: 10.5rem; line-height: 1; letter-spacing: 0;
   color: var(--accent); text-shadow: 0 0.3rem 1.6rem rgba(0, 0, 0, 0.45); font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .pi-month { position: relative; z-index: 1; display: flex; flex-direction: column; }
@@ -680,3 +680,30 @@ body.mobile {
   content: ''; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem;
   border-radius: 50%; border: 0.08rem solid #fff; box-shadow: 0 0 0.3rem rgba(0, 0, 0, 0.6); box-sizing: border-box; z-index: -1;
 }
+
+/* ---------- Photo mode: weather, bottom-left corner (opposite the clock) ---------- */
+.photo-weather {
+  position: fixed; left: var(--safe-x); bottom: var(--safe-y);
+  opacity: 0; transition: opacity 0.8s ease; pointer-events: none;
+}
+.photo-mode .photo-weather { opacity: 0.92; }
+.mobile .photo-weather { display: none; }
+.pw { display: flex; align-items: center; gap: 1.2rem; padding: 0.7rem 1.2rem; } /* one line: now, then 5 days */
+.pw-now { display: flex; align-items: center; gap: 0.7rem; flex: none; }
+.pw-icon { font-size: 2.6rem; color: var(--accent); }
+.pw-temp { font-family: var(--clock-font); font-weight: 300; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.pw-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.pw-text b { font-size: 1.1rem; font-weight: 700; white-space: nowrap; }
+.pw-text small { font-size: 0.95rem; color: rgba(244, 240, 232, 0.75); white-space: nowrap; }
+.pw-days { display: flex; gap: 0.2rem; padding-left: 1.2rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.pw-day { width: 4.3rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-variant-numeric: tabular-nums; }
+.pw-dn { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 240, 232, 0.7); }
+.pw-di { font-size: 1.5rem; color: var(--accent); }
+.pw-hl { display: flex; align-items: baseline; gap: 0.3rem; }
+.pw-hl b { font-size: 1.05rem; font-weight: 700; }
+.pw-hl small { font-size: 0.9rem; color: rgba(244, 240, 232, 0.65); }
+/* keep the top-left cards from running into the weather card */
+.pi-left { max-height: calc(100vh - 6rem); overflow: hidden; }
+body.pw-on .pi-left { max-height: 38rem; }
+
+.pt-num { display: inline-block; line-height: 1; white-space: nowrap; }
