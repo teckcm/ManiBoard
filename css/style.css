@@ -264,25 +264,34 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
 .add-btn:focus, .add-btn:hover { color: var(--text); border-color: transparent; }
 
 /* ---------- Photo mode ---------- */
-.mini-clock {
-  position: fixed; right: var(--safe-x); bottom: var(--safe-y);
-  font-family: var(--clock-font, Outfit, Manrope, sans-serif); font-weight: var(--clock-weight, 300); font-size: 3.6rem; line-height: 1;
-  text-align: right; text-shadow: 0 0.15rem 1.4rem rgba(0,0,0,0.6);
+/* Bottom row: weather (left) and clock (right) side by side, in the same glass cards as the rest.
+   --pm is the photo-mode margin, the same at the top and the bottom of the screen. */
+:root { --pm: 2.2rem; }
+.photo-bar {
+  position: fixed; left: var(--safe-x); right: var(--safe-x); bottom: var(--pm);
+  display: flex; align-items: stretch; justify-content: space-between; gap: 1.2rem;
   opacity: 0; transition: opacity 0.8s ease; pointer-events: none;
 }
-.mini-clock small { display: block; font-family: Manrope, sans-serif; font-size: 1.4rem; font-weight: 600; color: var(--muted); margin-top: 0.4rem; }
-.photo-mode .mini-clock { opacity: 1; }
+.photo-mode .photo-bar { opacity: 0.92; }
+.mobile .photo-bar { display: none; }
+.mini-clock {
+  flex: none; margin-left: auto; padding: 0.7rem 1.2rem;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  font-family: var(--clock-font, Outfit, Manrope, sans-serif); font-weight: var(--clock-weight, 300); font-size: 3.2rem; line-height: 1;
+  text-align: right; white-space: nowrap;
+}
+.mini-clock small { display: block; font-family: Manrope, sans-serif; font-size: 1.15rem; font-weight: 600; color: rgba(244, 240, 232, 0.78); margin-top: 0.35rem; }
 
 /* Optional cards along the top in photo mode (Settings → Show in photo mode). Kept small,
    see-through and soft so they sit on the photo without covering it. */
 .photo-info {
-  position: fixed; top: calc(var(--safe-y) * 0.7); left: var(--safe-x); right: var(--safe-x);
+  position: fixed; top: var(--pm); left: var(--safe-x); right: var(--safe-x); bottom: calc(var(--pm) + 8.5rem); /* stops above the bottom row */
   display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
   opacity: 0; transition: opacity 0.8s ease; pointer-events: none;
 }
 .photo-mode .photo-info { opacity: 0.9; }
 /* left: one small card below another */
-.pi-left { display: flex; flex-direction: column; gap: 0.6rem; width: 23rem; min-width: 0; }
+.pi-left { display: flex; flex-direction: column; gap: 0.6rem; width: 23rem; min-width: 0; max-height: 100%; overflow: hidden; }
 .pi-card {
   min-width: 0; box-sizing: border-box;
   padding: 0.6rem 0.9rem 0.65rem; border-radius: 0.9rem;
@@ -300,7 +309,7 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
 /* Month calendar card: one square, today's date as a big number filling it, the month grid over it */
 .pi-cal {
   flex: 0 0 auto; margin-left: auto; position: relative; overflow: hidden;
-  aspect-ratio: 1 / 1; box-sizing: border-box; padding: 1rem;
+  aspect-ratio: 1 / 1; box-sizing: border-box; padding: 0.8rem;
   display: flex; align-items: center; justify-content: center;
 }
 .pi-today {
@@ -310,10 +319,10 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
   color: var(--accent); text-shadow: 0 0.3rem 1.6rem rgba(0, 0, 0, 0.45); font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .pi-month { position: relative; z-index: 1; display: flex; flex-direction: column; }
-.pi-cal .pi-head { font-size: 0.9rem; margin-bottom: 0.3rem; }
-.pi-grid { display: grid; grid-template-columns: repeat(7, 2.5rem); row-gap: 0.15rem; text-align: center; font-variant-numeric: tabular-nums; }
-.pi-grid b { font-size: 0.85rem; font-weight: 700; color: rgba(244, 240, 232, 0.5); padding-bottom: 0.15rem; }
-.pi-grid span { position: relative; z-index: 0; font-size: 1.1rem; font-weight: 600; line-height: 2.1rem; height: 2.2rem; color: rgba(255, 255, 255, 0.9); }
+.pi-cal .pi-head { font-size: 0.8rem; margin-bottom: 0.25rem; }
+.pi-grid { display: grid; grid-template-columns: repeat(7, 2.1rem); row-gap: 0.1rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pi-grid b { font-size: 0.75rem; font-weight: 700; color: rgba(244, 240, 232, 0.5); padding-bottom: 0.15rem; }
+.pi-grid span { position: relative; z-index: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.8rem; height: 1.9rem; color: rgba(255, 255, 255, 0.9); }
 .pi-grid span.out { color: rgba(244, 240, 232, 0.28); }
 .pi-grid span.today { color: var(--accent-ink); font-weight: 800; }
 /* today in the grid: a filled square */
@@ -677,33 +686,41 @@ body.mobile {
 /* photo-mode calendar: today gets a very thin circle (no fill) */
 .pi-cal .pi-grid span.ring { color: #fff; font-weight: 800; }
 .pi-cal .pi-grid span.ring::before {
-  content: ''; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem;
+  content: ''; position: absolute; top: 50%; left: 50%; width: 1.75rem; height: 1.75rem; margin: -0.875rem 0 0 -0.875rem;
   border-radius: 50%; border: 0.08rem solid #fff; box-shadow: 0 0 0.3rem rgba(0, 0, 0, 0.6); box-sizing: border-box; z-index: -1;
 }
 
 /* ---------- Photo mode: weather, bottom-left corner (opposite the clock) ---------- */
-.photo-weather {
-  position: fixed; left: var(--safe-x); bottom: var(--safe-y);
-  opacity: 0; transition: opacity 0.8s ease; pointer-events: none;
-}
-.photo-mode .photo-weather { opacity: 0.92; }
-.mobile .photo-weather { display: none; }
-.pw { display: flex; align-items: center; gap: 1.2rem; padding: 0.7rem 1.2rem; } /* one line: now, then 5 days */
+.photo-weather { flex: 0 1 auto; min-width: 0; display: flex; }
+.pw { display: flex; align-items: center; gap: 1.2rem; padding: 0.7rem 1.2rem; min-width: 0; overflow: hidden; } /* one line: now, then 5 days */
 .pw-now { display: flex; align-items: center; gap: 0.7rem; flex: none; }
 .pw-icon { font-size: 2.6rem; color: var(--accent); }
 .pw-temp { font-family: var(--clock-font); font-weight: 300; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .pw-text { display: flex; flex-direction: column; gap: 0.1rem; }
 .pw-text b { font-size: 1.1rem; font-weight: 700; white-space: nowrap; }
 .pw-text small { font-size: 0.95rem; color: rgba(244, 240, 232, 0.75); white-space: nowrap; }
-.pw-days { display: flex; gap: 0.2rem; padding-left: 1.2rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.pw-day { width: 4.3rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-variant-numeric: tabular-nums; }
+/* days that don't fit beside the clock wrap onto a hidden second line instead of overlapping it */
+.pw-days { display: flex; flex-wrap: wrap; height: 3.9rem; overflow: hidden; min-width: 0; gap: 0 0.2rem; padding-left: 1.2rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.pw-day { width: 4.3rem; height: 3.9rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-variant-numeric: tabular-nums; }
 .pw-dn { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 240, 232, 0.7); }
 .pw-di { font-size: 1.5rem; color: var(--accent); }
 .pw-hl { display: flex; align-items: baseline; gap: 0.3rem; }
 .pw-hl b { font-size: 1.05rem; font-weight: 700; }
 .pw-hl small { font-size: 0.9rem; color: rgba(244, 240, 232, 0.65); }
 /* keep the top-left cards from running into the weather card */
-.pi-left { max-height: calc(100vh - 6rem); overflow: hidden; }
-body.pw-on .pi-left { max-height: 38rem; }
 
 .pt-num { display: inline-block; line-height: 1; white-space: nowrap; }
+
+/* ---------- Photo mode: no card backgrounds ----------
+   Everything sits straight on the photo like the clock: just text with a soft shadow, and a
+   gentle dark fade at the top and bottom of the picture so it stays readable on bright photos. */
+.photo-info .pi-card, .photo-bar .pi-card { background: none; border: 0; box-shadow: none; }
+.pi-left .pi-card, .photo-bar .pi-card { padding-left: 0; padding-right: 0; }
+.photo-info .pi-card, .photo-bar .pi-card, .photo-bar .mini-clock {
+  text-shadow: 0 0.05rem 0.3rem rgba(0, 0, 0, 0.9), 0 0.15rem 1.2rem rgba(0, 0, 0, 0.65);
+}
+.photo-info .ic, .photo-bar .ic { filter: drop-shadow(0 0.05rem 0.3rem rgba(0, 0, 0, 0.85)); }
+.pw-days { border-left-color: rgba(255, 255, 255, 0.35); }
+.photo-mode .scrim { opacity: 1; background: linear-gradient(180deg, rgba(0,0,0,0.38) 0%, transparent 26%, transparent 72%, rgba(0,0,0,0.42) 100%); }
+.photo-mode.pi-on .scrim { opacity: 1; background: linear-gradient(180deg, rgba(0,0,0,0.38) 0%, transparent 26%, transparent 72%, rgba(0,0,0,0.42) 100%); }
+.photo-info .pi-cal { margin-right: -0.8rem; margin-top: -1.25rem; } /* invisible box: line its contents up with the clock and the top edge */

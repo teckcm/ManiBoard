@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&family=Poppins:wght@200;300&display=swap" rel="stylesheet">
   <!-- ?v= is bumped on every update so browsers never mix old and new files -->
-  <link rel="stylesheet" href="css/style.css?v=2026-12-22b">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-23b">
 </head>
 <body class="no-photos on-home">
 <!-- #stage holds everything; it is rotated 90° when the TV is mounted in portrait -->
@@ -141,16 +141,19 @@
     </nav>
   </main>
 
-  <div class="mini-clock" id="miniClock" aria-hidden="true"></div>
   <div class="photo-info" id="photoInfo" aria-hidden="true"></div>
-  <div class="photo-weather" id="photoWeather" aria-hidden="true"></div>
+  <!-- photo mode, bottom row: weather on the left, clock on the right — one row, so they can't overlap -->
+  <div class="photo-bar" aria-hidden="true">
+    <div class="photo-weather" id="photoWeather"></div>
+    <div class="mini-clock pi-card" id="miniClock"></div>
+  </div>
   <div class="night-dim" id="nightDim" aria-hidden="true"></div>
   <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-  <script src="config.js?v=2026-12-22b"></script>
-  <script src="js/nav.js?v=2026-12-22b"></script>
-  <script src="js/app.js?v=2026-12-22b"></script>
+  <script src="config.js?v=2026-12-23b"></script>
+  <script src="js/nav.js?v=2026-12-23b"></script>
+  <script src="js/app.js?v=2026-12-23b"></script>
 </body>
 </html>
