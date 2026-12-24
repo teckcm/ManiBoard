@@ -615,13 +615,13 @@
 
   // Small month calendar for the top-right corner in photo mode: today ringed, and a coloured
   // dot under days that have events (whole month once loaded, otherwise the coming week).
-  // Size today's big date so the widest date sits exactly 30px from the left and right edges
+  // Size today's big date so the widest date sits exactly 18px from the left and right edges
   // of the calendar square (or top and bottom, if that is tighter), centred.
-  var BIG_DATE_GAP = 30;
+  var BIG_DATE_GAP = 18;
   function fitBigDate() {
     var num = document.querySelector('.pi-today .pt-num'), card = num && num.closest('.pi-cal');
     if (!num || !card || !card.offsetWidth) return;
-    // One size for every date: measured on "06", the widest date, so it gets exactly the 30px
+    // One size for every date: measured on "06", the widest date, so it gets exactly the 18px
     // gap and every other date (11, 22…) uses the same size, centred.
     var text = num.textContent;
     num.style.fontSize = '100px'; // measure at a known size (offset sizes ignore the portrait rotation)
@@ -665,6 +665,17 @@
       .catch(function () { /* the coming week from the dashboard still shows */ })
       .then(function () { thisMonthLoading = false; });
   }
+
+  // Show as many forecast days as fit beside the clock; hide the rest whole (never cut in half).
+  function fitWeatherDays() {
+    var card = document.querySelector('#photoWeather .pw');
+    if (!card) return;
+    var days = card.querySelectorAll('.pw-day');
+    for (var i = 0; i < days.length; i++) days[i].hidden = false;
+    for (var j = days.length - 1; j > 0 && card.scrollWidth > card.clientWidth + 1; j--) days[j].hidden = true;
+  }
+  window.addEventListener('resize', function () { setTimeout(fitWeatherDays, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitWeatherDays(); });
 
   function photoWeatherHtml() {
     if (!lastWeather || !String(settings.weatherCity || '').trim()) return '';
@@ -728,6 +739,7 @@
     var wbox = $('photoWeather'), whtml = pi.weather ? photoWeatherHtml() : '';
     if (wbox.innerHTML !== whtml) wbox.innerHTML = whtml;
     body.classList.toggle('pw-on', !!whtml);
+    fitWeatherDays();
     body.classList.toggle('pi-on', !!html);
   }
 

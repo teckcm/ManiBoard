@@ -700,8 +700,12 @@ body.mobile {
 .pw-text b { font-size: 1.1rem; font-weight: 700; white-space: nowrap; }
 .pw-text small { font-size: 0.95rem; color: rgba(244, 240, 232, 0.75); white-space: nowrap; }
 /* days that don't fit beside the clock wrap onto a hidden second line instead of overlapping it */
-.pw-days { display: flex; flex-wrap: wrap; height: 3.9rem; overflow: hidden; min-width: 0; gap: 0 0.2rem; padding-left: 1.2rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.pw-day { width: 4.3rem; height: 3.9rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-variant-numeric: tabular-nums; }
+/* no fixed height (it cut the numbers off on the TV); days that don't fit are hidden whole by fitWeatherDays() */
+.pw-days { display: flex; flex-wrap: nowrap; gap: 0.2rem; padding-left: 1.2rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.pw-day { width: 4.3rem; flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-variant-numeric: tabular-nums; }
+.pw-day[hidden] { display: none !important; }
+.pw-dn, .pw-hl { line-height: 1.25; }
+.pw-di { line-height: 0; }
 .pw-dn { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 240, 232, 0.7); }
 .pw-di { font-size: 1.5rem; color: var(--accent); }
 .pw-hl { display: flex; align-items: baseline; gap: 0.3rem; }
