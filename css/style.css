@@ -794,3 +794,27 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 .mobile .music-title { font-size: 1.8rem; }
 .mobile .page-music { flex-direction: column; }
 .mobile .music-now { padding: 0.4rem 1.2rem 1rem; }
+
+/* ---------- Water card (Home, photo mode, and after tapping an NFC tag) ---------- */
+:root { --water: #62bdf0; }
+.water-panel { flex: none; width: 33rem; max-width: 100%; box-sizing: border-box; }
+.water-panel .panel-head { padding: 1.1rem 1.4rem 0.3rem; }
+.water-panel .panel-title, .water-panel .panel-sub { font-size: 1.05rem; }
+.water-body { padding: 0.2rem 1.4rem 1.1rem; }
+.water-now { font-size: 1.3rem; font-weight: 600; color: var(--muted); }
+.water-now b { font-size: 2.2rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.water-bar { height: 0.7rem; margin-top: 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.water-bar i { display: block; height: 100%; border-radius: inherit; background: var(--water); }
+.water-actions { display: flex; gap: 0.7rem; margin-top: 1rem; }
+.water-actions .add-btn { margin: 0; padding: 0.6rem 1.1rem; font-size: 1.15rem; }
+.water-actions .add-btn .ic { font-size: 1.35rem; }
+.pi-card .water-now { font-size: 1.05rem; color: rgba(244, 240, 232, 0.78); }
+.pi-card .water-now b { font-size: 1.4rem; }
+.pi-card .water-bar { height: 0.45rem; margin: 0.2rem 0 0.15rem; }
+.portrait .water-panel, .mobile .water-panel { width: auto; }
+#waterTap .water-now { font-size: 1.6rem; margin-top: 1rem; }
+#waterTap .water-now b { font-size: 3.6rem; }
+#waterTap .water-bar { height: 1.1rem; }
+#waterTap .lead { margin: 1.2rem 0 1.6rem; }
+.tag-link { font-size: 1.35rem; font-weight: 600; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.sheet .seg-wrap .seg, .sheet .field .seg { flex-wrap: wrap; }

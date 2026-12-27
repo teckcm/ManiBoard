@@ -9,6 +9,7 @@ Pressing ▼ from inside a window always lands on that window's own tab, and **B
    - Until 10am it shows breakfast and lunch.
    - Until 9pm it shows the evening snack and dinner.
    - After 9pm it shows tomorrow's breakfast and lunch.
+   - The **Water** card shows today's total against your goal. Add a drink there, or by tapping an **NFC tag** with a phone ([how](#water-tracking-with-an-nfc-tag)).
 2. **Month**: a full month calendar. Press OK on a day to see all its events.
 3. **Meals**: a Monday–Sunday meal planner with the **grocery list** beside it.
 4. **Music**: tiles for your favourite YouTube sounds (rain, waterfalls, relaxing music). Press OK on a tile and it plays right there, inside the dashboard. It keeps playing in the other windows and in photo mode. OK on the playing tile, or the remote's play/pause key, pauses it.
@@ -86,6 +87,22 @@ When ManiBoard is updated you only replace `Code.gs`, so your settings are never
 - **Editing events:** new events go into your own calendars (your main calendar is the default). Only single-day, non-repeating events can be edited from the dashboard. Repeating and multi-day events show *"change it in Google Calendar"*.
 - **Using it on a phone:** open the setup link (`…/ManiBoard/#api=…&key=…`) once in the phone's browser, then add the page to the home screen (browser menu → *Add to Home screen*). To force a layout, add `?view=mobile` or `?view=tv` to the address.
 
+### Water tracking with an NFC tag
+Stick a tag on your bottle or by the water filter; tapping it with a phone logs a drink. Any NDEF tag works (NTAG213 stickers are cheap).
+
+1. Paste the latest `Code.gs` into Apps Script and deploy a **new version** (see above). A **Water** tab appears in your sheet with the first drink.
+2. On your phone, open ManiBoard and check it's connected (your own calendar shows). If not, open your setup link there once.
+3. **Settings → Water NFC tag → Set up a tag**, and pick the amount.
+   - **Android (Chrome):** press **Write tag** and hold the tag to the back of the phone.
+   - **iPhone:** press **Copy link**, then write it as a *URL* with a free app such as *NFC Tools*.
+4. Tap the tag. The phone opens ManiBoard, logs the drink and shows today's total, with **Undo last** if it was a mistake.
+
+- The TV shows it within about 3 minutes, on Home and in Photo mode.
+- With no internet, the drink is kept on the phone and sent the next time ManiBoard is open and online.
+- The tag holds only the page address and amount (`…/?water=250`), never your key. A phone that isn't connected can't add to your board.
+- Tags open in the phone's **default browser**, so that's where the setup link must have been opened. On iPhone, a Home Screen icon keeps its own separate settings.
+- All phones add to one shared total. The goal and amount per press are set on each device.
+
 ### 3. Put the dashboard on GitHub Pages
 1. Create a new GitHub repository, for example `ManiBoard`, and upload all files in this folder.
 2. Repo **Settings → Pages →** Source: *Deploy from a branch*, Branch: `main` / `(root)` → **Save**.
@@ -148,6 +165,7 @@ Defaults for these (and night-dim hours) live in [`config.js`](config.js).
 | "Add the Google Tasks API service" | Step 2.4 above. |
 | "Run setupSheet once…" | Step 2.5 above, then deploy a new version. |
 | "Add the Settings.gs file…" | Step 2.3 above: the backend needs both `Code.gs` and `Settings.gs`. |
+| "Water not sent yet — update Code.gs…" | Paste the new `Code.gs`, then deploy a **new version**. Drinks already logged are kept and sent afterwards. |
 | No photos | Is the album link shared (open it in a private browser window)? Run `testSetup` and check the log. |
 | Feels sluggish | Turn **Photo zoom** off in Settings. |
 

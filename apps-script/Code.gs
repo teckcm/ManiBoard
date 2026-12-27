@@ -6,6 +6,7 @@
  *   • Google Tasks (read, add, tick off, delete)
  *   • photos from SHARED Google Photos albums
  *   • a weekly meal plan + grocery list kept in a Google Sheet you share with your family
+ *   • a water log (one row per drink) in the same sheet
  *   • a list of YouTube sounds for the Music window (Music tab in the same sheet)
  *
  * Your key, album links etc. live in Settings.gs — updating ManiBoard only replaces this file.
@@ -106,6 +107,14 @@ function doGet(e) {
         requireText_(p.id, 'id');
         return json_(withLock_(function () { deleteMusic_(p.id); return { music: listMusic_() }; }));
 
+      // ---- Water (Google Sheet). Both calls are safe to repeat: the phone retries after a bad connection.
+      case 'water.add':
+        requireText_(p.id, 'id');
+        return json_(withLock_(function () { addWater_(p); return { water: listWater_(p.today || p.date) }; }));
+      case 'water.delete':
+        requireText_(p.id, 'id');
+        return json_(withLock_(function () { deleteWater_(p.id); return { water: listWater_(p.today) }; }));
+
       default:
         return json_({ error: 'Unknown action' });
     }
@@ -148,6 +157,10 @@ function dashboard_(p) {
     catch (e) { if (!out.errors.length || out.errors[out.errors.length - 1].indexOf('Meals:') !== 0) out.errors.push('Groceries: ' + friendly_(e)); }
     try { out.music = listMusic_(); }
     catch (e) { /* no sheet yet — the TV keeps its own music list */ }
+  }
+  if (p.waterDate) {
+    try { out.water = listWater_(p.waterDate); }
+    catch (e) { if (!out.errors.length) out.errors.push('Water: ' + friendly_(e)); }
   }
   return out;
 }
@@ -536,6 +549,61 @@ function deleteMusic_(id) {
   if (last < 2) return;
   const ids = sh.getRange(2, 3, last - 1, 1).getValues();
   for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) { sh.deleteRow(i + 2); return; }
+}
+
+// ------------------------------------------------------------------ water log
+// Water tab: A = Date, B = Time, C = ml, D = ID (hidden). Created by itself on the first drink.
+const WATER_ROWS = 400; // only the newest rows are looked at, so it stays quick as the log grows
+
+function waterRows_(sh) {
+  const last = sh.getLastRow();
+  if (last < 2) return { first: 2, values: [] };
+  const first = Math.max(2, last - WATER_ROWS + 1);
+  return { first: first, values: sh.getRange(first, 1, last - first + 1, 4).getValues() };
+}
+
+function listWater_(date) {
+  date = validYmd_(date);
+  const ss = spreadsheet_(), sh = ss.getSheetByName('Water');
+  if (!sh) return [];
+  const tz = ss.getSpreadsheetTimeZone(), rows = waterRows_(sh), out = [];
+  rows.values.forEach(function (r, i) {
+    const ml = Number(r[2]);
+    if (!(ml > 0) || ymdOf_(r[0], tz) !== date) return;
+    let id = String(r[3] || '').trim();
+    if (!id) { id = Utilities.getUuid().slice(0, 8); sh.getRange(rows.first + i, 4).setValue(id); } // typed into the sheet by hand
+    out.push({
+      id: id, date: date, ml: ml,
+      time: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'HH:mm') : String(r[1] || ''),
+    });
+  });
+  return out;
+}
+
+function addWater_(p) {
+  const date = validYmd_(p.date), ml = Math.round(Number(p.ml));
+  if (!(ml >= 10 && ml <= 2000)) throw new Error('Water should be between 10 and 2000 ml');
+  const time = /^\d{2}:\d{2}$/.test(String(p.time || '')) ? p.time : '';
+  const id = String(p.id).slice(0, 40), ss = spreadsheet_();
+  let sh = ss.getSheetByName('Water');
+  if (!sh) {
+    sh = ss.insertSheet('Water', ss.getNumSheets());
+    sh.getRange(1, 1, 1, 4).setValues([['Date', 'Time', 'ml', 'ID (automatic)']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.hideColumns(4);
+  }
+  if (waterRows_(sh).values.some(function (r) { return String(r[3]) === id; })) return; // already saved
+  const row = sh.getLastRow() + 1;
+  sh.getRange(row, 1, 1, 4).setNumberFormats([['@', '@', '0', '@']]).setValues([[date, time, ml, id]]);
+}
+
+function deleteWater_(id) {
+  const sh = spreadsheet_().getSheetByName('Water');
+  if (!sh) return;
+  const rows = waterRows_(sh);
+  for (let i = rows.values.length - 1; i >= 0; i--) {
+    if (String(rows.values[i][3]) === String(id)) { sh.deleteRow(rows.first + i); return; }
+  }
 }
 
 // ------------------------------------------------------------------ photos (shared albums)
