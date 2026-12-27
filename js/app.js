@@ -1680,7 +1680,7 @@
   function renderRadio() {
     var all = window.MANIBOARD_STATIONS || [];
     var html = radioSection('Favourites', radioFavs().map(findStation).filter(Boolean), 'Play a station, then press Favourite above to keep it here.');
-    ['Hindi', 'Sindhi'].forEach(function (lang) {
+    ['Hindi', 'Hindi devotional', 'Sindhi'].forEach(function (lang) {
       html += radioSection(lang, all.filter(function (s) { return s.lang === lang; }), 'No stations');
     });
     rerender($('radioList'), html);

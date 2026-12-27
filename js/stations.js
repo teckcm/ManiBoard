@@ -1,5 +1,5 @@
 // Radio stations, in the order they appear on the Radio page. Add or remove lines freely.
-//   lang: 'Hindi' or 'Sindhi' (the section it shows under)
+//   lang: 'Hindi', 'Hindi devotional' or 'Sindhi' (the section it shows under)
 //   url:  a direct MP3 or AAC stream. It must start with https:// (the page is https, so browsers block
 //         http streams), and it can't be an .m3u8 link (the player here doesn't read those).
 //   id:   never change it once used: favourites are saved by id.
@@ -25,6 +25,19 @@ window.MANIBOARD_STATIONS = [
   { id: 'hi-lyca', lang: 'Hindi', name: 'Lyca Radio', note: 'On TuneIn · may have ads', url: 'https://listen-lycaradio.sharp-stream.com/1458.mp3' },
   { id: 'hi-namkin', lang: 'Hindi', name: 'Radio Namkin', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/yg1qhsbaqv5tv' },
   { id: 'hi-hits', lang: 'Hindi', name: 'Hits of Bollywood', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/8ty8szwpwfeuv' },
+
+  // The Bhakti World stream names (hot, dard, ibadat…) are odd but right: each named matching bhajans when checked.
+  { id: 'hd-bhakti', lang: 'Hindi devotional', name: 'Bhakti Sangeet', note: 'Bhajans · may have ads', url: 'https://stream.zeno.fm/epylmeu4zf7vv' },
+  { id: 'hd-ganesh', lang: 'Hindi devotional', name: 'Ganesh Ji', note: 'Bhakti World', url: 'https://radio2bindia.out.airtime.pro/radio2bindia_a' },
+  { id: 'hd-shiva', lang: 'Hindi devotional', name: 'Shiv Ji', note: 'Bhakti World', url: 'https://hot.out.airtime.pro/hot_a' },
+  { id: 'hd-ram', lang: 'Hindi devotional', name: 'Shri Ram', note: 'Bhakti World', url: 'https://dard.out.airtime.pro/dard_a' },
+  { id: 'hd-krishna', lang: 'Hindi devotional', name: 'Krishna', note: 'Bhakti World', url: 'https://millenniumhits.out.airtime.pro/millenniumhits_a' },
+  { id: 'hd-hanuman', lang: 'Hindi devotional', name: 'Hanuman Ji', note: 'Bhakti World', url: 'https://2bhanuman.out.airtime.pro/2bhanuman_a' },
+  { id: 'hd-devi', lang: 'Hindi devotional', name: 'Devi Maa', note: 'Bhakti World', url: 'https://ibadat.out.airtime.pro/ibadat_a' },
+  { id: 'hd-sai', lang: 'Hindi devotional', name: 'Sai Baba', note: 'Bhakti World', url: 'https://iskon2b.out.airtime.pro/iskon2b_a' },
+  { id: 'hd-mantra', lang: 'Hindi devotional', name: 'Mantra Shakti', note: 'Bhakti World', url: 'https://djbeat.out.airtime.pro/djbeat_a' },
+  { id: 'hd-mahakatha', lang: 'Hindi devotional', name: 'Mahakatha Radio', note: 'Sanskrit mantras', url: 'https://mahakatharadio.com/api/station/live.mp3' },
+  { id: 'hd-kripalu', lang: 'Hindi devotional', name: 'Kripalu Bhakti Dhara', note: 'Kirtan and talks', url: 'https://kbd.out.airtime.pro/kbd_b' },
 
   { id: 'si-hd', lang: 'Sindhi', name: 'Radio Sindhi HD', note: 'Sindhi pop', url: 'https://stream.radiosindhi.com/proxy/radiosindhihd/stream' },
   { id: 'si-classic', lang: 'Sindhi', name: 'Radio Sindhi Classic', note: 'Old Sindhi songs', url: 'https://stream.radiosindhi.com/proxy/classic/stream' },
