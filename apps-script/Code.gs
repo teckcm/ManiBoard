@@ -6,6 +6,7 @@
  *   • Google Tasks (read, add, tick off, delete)
  *   • photos from SHARED Google Photos albums
  *   • a weekly meal plan + grocery list kept in a Google Sheet you share with your family
+ *   • a list of YouTube sounds for the Music window (Music tab in the same sheet)
  *
  * Your key, album links etc. live in Settings.gs — updating ManiBoard only replaces this file.
  * Full setup steps are in README.md.
@@ -95,6 +96,16 @@ function doGet(e) {
       case 'grocery.clear':
         return json_(withLock_(function () { clearBoughtGroceries_(); return { groceries: listGroceries_() }; }));
 
+      // ---- Music (YouTube links in the sheet's Music tab)
+      case 'music':
+        return json_({ music: listMusic_() });
+      case 'music.add':
+        requireText_(p.url, 'url');
+        return json_(withLock_(function () { addMusic_(p.url, p.title); return { music: listMusic_() }; }));
+      case 'music.delete':
+        requireText_(p.id, 'id');
+        return json_(withLock_(function () { deleteMusic_(p.id); return { music: listMusic_() }; }));
+
       default:
         return json_({ error: 'Unknown action' });
     }
@@ -135,6 +146,8 @@ function dashboard_(p) {
     catch (e) { out.errors.push('Meals: ' + friendly_(e)); }
     try { out.groceries = listGroceries_(); }
     catch (e) { if (!out.errors.length || out.errors[out.errors.length - 1].indexOf('Meals:') !== 0) out.errors.push('Groceries: ' + friendly_(e)); }
+    try { out.music = listMusic_(); }
+    catch (e) { /* no sheet yet — the TV keeps its own music list */ }
   }
   return out;
 }
@@ -481,6 +494,50 @@ function clearBoughtGroceries_() {
   }
 }
 
+// Music tab: A = Name (optional — the TV looks it up on YouTube when empty), B = YouTube link,
+// C = ID (hidden, filled in automatically). Paste links into column B from your phone.
+// The tab is created the first time it is needed, so setupSheet doesn't have to run again.
+function musicTab_(ss) {
+  let sh = ss.getSheetByName('Music');
+  if (!sh) {
+    sh = ss.insertSheet('Music');
+    sh.getRange(1, 1, 1, 3).setValues([['Name (optional)', 'YouTube link', 'ID (automatic)']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 240);
+    sh.setColumnWidth(2, 380);
+    sh.hideColumns(3);
+  }
+  return sh;
+}
+
+function listMusic_() {
+  const sh = musicTab_(spreadsheet_());
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const out = [];
+  sh.getRange(2, 1, last - 1, 3).getValues().forEach(function (r, i) {
+    const url = String(r[1] || '').trim();
+    if (!url) return;
+    let id = String(r[2] || '').trim();
+    if (!id) { id = Utilities.getUuid().slice(0, 8); sh.getRange(i + 2, 3).setValue(id); } // added on a phone
+    out.push({ id: id, title: String(r[0] || '').trim(), url: url });
+  });
+  return out;
+}
+
+function addMusic_(url, title) {
+  const sh = musicTab_(spreadsheet_());
+  sh.appendRow([String(title || '').trim().slice(0, 200), String(url).trim().slice(0, 500), Utilities.getUuid().slice(0, 8)]);
+}
+
+function deleteMusic_(id) {
+  const sh = musicTab_(spreadsheet_());
+  const last = sh.getLastRow();
+  if (last < 2) return;
+  const ids = sh.getRange(2, 3, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) { sh.deleteRow(i + 2); return; }
+}
+
 // ------------------------------------------------------------------ photos (shared albums)
 function photos_(force) {
   const cache = CacheService.getScriptCache();
@@ -601,6 +658,7 @@ function testSetup() {
   Logger.log('Tasks: ' + d.tasks.length);
   if (d.meals) d.meals.forEach(function (m) { Logger.log('Meals ' + m.date + ': ' + [m.breakfast, m.lunch, m.snack, m.dinner].join(' | ')); });
   if (d.groceries) Logger.log('Groceries: ' + d.groceries.length + ' items');
+  if (d.music) Logger.log('Music: ' + d.music.length + ' sounds');
   const ph = photos_(true);
   Logger.log('Photos: ' + ph.photos.length);
   (d.errors.concat(ph.errors || [])).forEach(function (e) { Logger.log('⚠ ' + e); });

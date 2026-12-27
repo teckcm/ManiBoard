@@ -2,7 +2,7 @@
 
 A home dashboard for the **Mi Box 4K** (or any Android TV box), hosted free on GitHub Pages.
 
-Four windows, listed in the bar at the bottom. Just **highlight** one with ◀ ▶ and it opens; no OK needed.
+Five windows, listed in the bar at the bottom. Just **highlight** one with ◀ ▶ and it opens; no OK needed.
 Pressing ▼ from inside a window always lands on that window's own tab, and **Back** returns to Home.
 
 1. **Home**: big clock, weather, a 7-day calendar agenda (public holidays hidden), the to-do list (**Google Tasks**) and the **next two meals**.
@@ -11,7 +11,8 @@ Pressing ▼ from inside a window always lands on that window's own tab, and **B
    - After 9pm it shows tomorrow's breakfast and lunch.
 2. **Month**: a full month calendar. Press OK on a day to see all its events.
 3. **Meals**: a Monday–Sunday meal planner with the **grocery list** beside it.
-4. **Settings**: every choice saves the moment you pick it (text boxes save when you leave them), so there's no Save button.
+4. **Music**: tiles for your favourite YouTube sounds (rain, waterfalls, relaxing music). Press OK on a tile and it plays right there, inside the dashboard. It keeps playing in the other windows and in photo mode. OK on the playing tile, or the remote's play/pause key, pauses it.
+5. **Settings**: every choice saves the moment you pick it, so there's no Save button.
 
 The meal plan and grocery list live in a **Google Sheet you share with your family**. Anyone can edit it from the Google Sheets app on their phone, or from the TV, and it syncs both ways.
 You can also **add, edit and delete calendar events** from the dashboard: use **Add event** on Home or on a Month day, or **Edit** in an event's details.
@@ -78,6 +79,9 @@ When ManiBoard is updated you only replace `Code.gs`, so your settings are never
   - **Groceries tab:** type an item in the *Item* column, and tick *Bought* when you've got it.
   - Changes reach the TV within about 3 minutes, or immediately with the **refresh icon** at the bottom of Home. Changes made on the TV appear in the sheet straight away.
 - **Calendar:** your partner opens **Google Calendar → Settings → Share with specific people → your Gmail → See all event details**. Accept the email you receive, and her events show on the TV with her calendar's colour. Public-holiday calendars are hidden. To also hide birthdays, add `'#contacts@'` to `EXCLUDE_CALENDARS` in `Settings.gs`.
+- **Music:** the sheet has a **Music** tab (it appears by itself the first time the TV asks for it). Paste a YouTube link into the *YouTube link* column on your phone; the *Name* column is optional, because the TV looks the name up on YouTube. The TV picks up new rows within about 3 minutes. You can also add a sound on the TV with **Add a sound**, or remove the playing one with **Remove**.
+  - Some videos can't be played outside YouTube because their owner turned that off. The TV says so; pick another one.
+  - Ads: the player inside the dashboard isn't signed in to YouTube, so your YouTube Premium usually doesn't apply there, and some videos may show an ad.
 - **To-do:** stays in **your** Google Tasks, because Google Tasks can't be shared between accounts. Use the shared Groceries list for things you both need to see.
 - **Editing events:** new events go into your own calendars (your main calendar is the default). Only single-day, non-repeating events can be edited from the dashboard. Repeating and multi-day events show *"change it in Google Calendar"*.
 - **Using it on a phone:** open the setup link (`…/ManiBoard/#api=…&key=…`) once in the phone's browser, then add the page to the home screen (browser menu → *Add to Home screen*). To force a layout, add `?view=mobile` or `?view=tv` to the address.

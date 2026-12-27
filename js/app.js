@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ basics
   var LS = {
     settings: 'mb.settings', todos: 'mb.todos', cache: 'mb.cache', photos: 'mb.photos', geo: 'mb.geo', weather: 'mb.weather',
-    meals: 'mb.meals', groceries: 'mb.groceries'
+    meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles'
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
   var $ = function (id) { return document.getElementById(id); };
@@ -110,6 +110,12 @@
     refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
     plus: '<path d="M5 12h14M12 5v14"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    play: '<path d="M7 4.5v15l12.5-7.5z"/>',
+    pause: '<path d="M8 4.5v15M16 4.5v15"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -279,7 +285,7 @@
   }
   function kbAutoShift() { // capital letter at the start of a task, meal, item or city
     var n = kb.input.name || kb.input.id;
-    kb.shift = !kb.input.value && n !== 'apiUrl' && n !== 'apiKey';
+    kb.shift = !kb.input.value && n !== 'apiUrl' && n !== 'apiKey' && !kb.input.hasAttribute('data-noshift');
   }
   function openTvKeyboard(input) {
     if (kb.input) return;
@@ -444,6 +450,7 @@
     meals: {},        // 'yyyy-mm-dd' → { breakfast, lunch, snack, dinner }
     mealDates: {},    // dates already fetched from the sheet
     groceries: [],    // [{ id, item, done }]
+    music: null,      // [{ id, title, url }] from the sheet's Music tab (null = backend without music)
     monthCache: {},   // 'yyyy-mm' → { at, events }
     calendars: []     // calendars you can add events to [{ id, name, color, primary }]
   };
@@ -452,6 +459,7 @@
     renderCalendar(); renderTodos(); renderNextMeals(); renderGroceries();
     if (ui.page === 'meals') renderMealsPage();
     if (ui.page === 'month') renderMonth();
+    if (ui.page === 'music') renderMusic();
   }
 
   function mergeMeals(list) {
@@ -499,9 +507,10 @@
         if (j.meals) mergeMeals(j.meals);
         if (j.groceries) state.groceries = j.groceries;
         if (j.calendars) state.calendars = j.calendars;
+        setMusicFromSheet(j.music);
         purgeOldDoneTasks(); // completed > 24 h ago → deleted
         lsSet(LS.cache, {
-          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries,
+          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries, music: state.music,
           at: Date.now(), api: settings.apiUrl
         });
         renderAll();
@@ -525,6 +534,7 @@
       state.events = c.events || [];
       state.tasks = c.tasks || [];
       state.groceries = c.groceries || [];
+      if (Array.isArray(c.music)) state.music = c.music;
       mergeMeals(c.meals);
       state.updated = new Date(c.at);
     }
@@ -1128,7 +1138,7 @@
 
   // ------------------------------------------------------------------ pages
   var ui = { page: 'home', monthOffset: 0, weekOffset: 0 };
-  var PAGE_NAMES = ['home', 'month', 'meals', 'settings'];
+  var PAGE_NAMES = ['home', 'month', 'meals', 'music', 'settings'];
   var pageLoadTimer = null;
 
   function showPage(name, force) {
@@ -1136,7 +1146,12 @@
     if (name === ui.page && !force) return;
     ui.page = name;
     var pages = document.querySelectorAll('.page');
-    for (var i = 0; i < pages.length; i++) pages[i].hidden = pages[i].getAttribute('data-page') !== name;
+    for (var i = 0; i < pages.length; i++) {
+      var off = pages[i].getAttribute('data-page') !== name;
+      // The Music page is only made invisible, never hidden, so its YouTube player keeps playing.
+      if (pages[i].getAttribute('data-page') === 'music') { pages[i].classList.toggle('page-off', off); pages[i].classList.toggle('nav-off', off); }
+      else pages[i].hidden = off;
+    }
     var tabs = document.querySelectorAll('.tab');
     for (var j = 0; j < tabs.length; j++) {
       if (tabs[j].getAttribute('data-page') === name) tabs[j].setAttribute('aria-current', 'page');
@@ -1147,6 +1162,7 @@
     if (name === 'month') renderMonth();
     if (name === 'meals') { renderMealsPage(); renderGroceries(); }
     if (name === 'settings') renderSettings();
+    if (name === 'music') renderMusic();
     // Fetch only once the highlight stops on a window, not for every tab passed on the way.
     clearTimeout(pageLoadTimer);
     pageLoadTimer = setTimeout(function () {
@@ -1358,6 +1374,268 @@
     syncGroceries('grocery.add', { item: item }, backup, 'Couldn’t add item');
   }
 
+  // ------------------------------------------------------------------ music (YouTube sounds)
+  // Tiles come from the Music tab of the shared sheet (paste YouTube links there on your phone),
+  // or — with an older Code.gs — from this TV's own list. OK on a tile plays it right here in
+  // YouTube's embedded player, so Fully Kiosk never leaves the page, and it keeps playing in
+  // the other windows and in photo mode. OK on the playing tile pauses / resumes it.
+  var music = { cur: null, p: null, player: null, apiLoading: false, state: -1 };
+  var musicTitles = lsGet(LS.musicTitles, {}); // link → name looked up on YouTube
+  var YT_PLAYING = 1, YT_PAUSED = 2, YT_ENDED = 0, YT_BUFFERING = 3;
+
+  // youtube.com/watch?v=…, youtu.be/…, /shorts/…, /live/…, /embed/…, music.youtube.com,
+  // a playlist link (list=…), or just the 11-character video ID.
+  function parseYouTube(url) {
+    var s = String(url || '').trim(), m, out = {};
+    if (/^[\w-]{11}$/.test(s)) return { v: s };
+    if (!/youtu/i.test(s)) return null;
+    if ((m = /[?&]v=([\w-]{11})/.exec(s))) out.v = m[1];
+    else if ((m = /(?:youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(s))) out.v = m[1];
+    if ((m = /[?&]list=([\w-]+)/.exec(s))) out.list = m[1];
+    return out.v || out.list ? out : null;
+  }
+  function canonicalYouTube(p) {
+    return p.v ? 'https://www.youtube.com/watch?v=' + p.v : 'https://www.youtube.com/playlist?list=' + p.list;
+  }
+  function musicFromSheet() { return mode() === 'google' && Array.isArray(state.music); }
+  function musicList() {
+    if (musicFromSheet()) return state.music;
+    if (mode() === 'demo') return DEMO_MUSIC;
+    return lsGet(LS.music, []);
+  }
+  function saveLocalMusic(list) { if (mode() === 'demo') DEMO_MUSIC = list; else lsSet(LS.music, list); }
+  function setMusicFromSheet(list) {
+    if (!Array.isArray(list)) return; // older Code.gs without music: the TV keeps its own list
+    var changed = JSON.stringify(list) !== JSON.stringify(state.music);
+    state.music = list;
+    if (changed && ui.page === 'music') renderMusic();
+  }
+  function findMusic(id) {
+    var l = musicList();
+    for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i];
+    return null;
+  }
+  function musicName(t) { return t.title || musicTitles[t.url] || 'YouTube sound'; }
+  var titleBusy = {};
+  function lookupTitles(list) { // names for links pasted without one (YouTube allows this lookup from the page)
+    list.forEach(function (t) {
+      var p = parseYouTube(t.url);
+      if (!p || t.title || musicTitles[t.url] || titleBusy[t.url]) return;
+      titleBusy[t.url] = 1;
+      fetchJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(canonicalYouTube(p)), 15000)
+        .then(function (j) {
+          if (!j || !j.title) return;
+          musicTitles[t.url] = j.title;
+          lsSet(LS.musicTitles, musicTitles);
+          if (ui.page === 'music') renderMusic(); else updateMusicNow();
+        })
+        .catch(function () { /* private, removed or not shareable */ });
+    });
+  }
+
+  function renderMusic() {
+    var list = musicList(), html = '';
+    list.forEach(function (t) {
+      var p = parseYouTube(t.url), on = music.cur && String(music.cur.id) === String(t.id);
+      html += '<button class="mtile focusable' + (on ? ' playing' : '') + '" data-action="music-play" data-id="' + esc(t.id) + '" data-key="mu:' + esc(t.id) + '">' +
+        '<span class="mthumb">' + (p && p.v ? '<img src="https://i.ytimg.com/vi/' + p.v + '/hqdefault.jpg" alt="">' : icon('music')) +
+        (on ? '<span class="mbadge">' + (music.state === YT_PAUSED ? 'Paused' : 'Playing') + '</span>' : '') + '</span>' +
+        '<span class="mname">' + esc(p ? musicName(t) : 'Not a YouTube link: ' + t.url) + '</span></button>';
+    });
+    html += '<button class="mtile madd focusable" data-action="music-add" data-key="mu:add"><span class="mthumb">' + icon('plus') +
+      '</span><span class="mname">Add a sound</span></button>';
+    rerender($('musicGrid'), html);
+    $('musicSub').textContent = list.length + ' sound' + (list.length === 1 ? '' : 's') +
+      (musicFromSheet() ? ' · add more in the Music tab of your shared sheet' : mode() === 'demo' ? ' · demo' : ' · saved on this TV');
+    lookupTitles(list);
+    updateMusicNow();
+  }
+
+  function updateMusicNow() {
+    var cur = music.cur, st = music.state, busy = cur && (st === YT_PLAYING || st === YT_BUFFERING || st === -1);
+    $('musicTitle').textContent = cur ? musicName(cur) : 'Pick a sound below';
+    $('musicState').textContent = !cur ? 'Nothing playing' : st === YT_PLAYING ? 'Playing' : st === YT_PAUSED ? 'Paused' :
+      st === YT_ENDED ? 'Finished' : 'Starting…';
+    var tg = $('musicToggle');
+    tg.innerHTML = icon(busy ? 'pause' : 'play') + (busy ? 'Pause' : 'Play');
+    tg.disabled = !cur;
+    $('musicRemove').disabled = !cur;
+    document.querySelector('[data-action="music-stop"]').disabled = !cur;
+    $('musicRepeat').setAttribute('aria-pressed', String(settings.musicRepeat !== false));
+    document.querySelector('.music-video').classList.toggle('has-sound', !!cur);
+    body.classList.toggle('music-playing', !!(cur && st === YT_PLAYING));
+  }
+  function musicIsPlaying() { return !!(music.cur && (music.state === YT_PLAYING || music.state === YT_BUFFERING)); }
+
+  function loadYouTubeApi(cb) {
+    if (window.YT && window.YT.Player) { cb(); return; }
+    loadYouTubeApi.queue.push(cb);
+    if (music.apiLoading) return;
+    music.apiLoading = true;
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (prev) prev();
+      var q = loadYouTubeApi.queue; loadYouTubeApi.queue = [];
+      q.forEach(function (f) { f(); });
+    };
+    var sc = document.createElement('script');
+    sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = function () { music.apiLoading = false; loadYouTubeApi.queue = []; music.cur = null; updateMusicNow(); renderMusic(); toast('Couldn’t reach YouTube — check the internet connection', 5000); };
+    document.head.appendChild(sc);
+  }
+  loadYouTubeApi.queue = [];
+
+  function startCurrent() {
+    var pl = music.player, p = music.p;
+    if (!pl || !p) return;
+    try {
+      if (p.v) pl.loadVideoById(p.v);
+      else { pl.loadPlaylist({ list: p.list, listType: 'playlist' }); pl.setLoop(settings.musicRepeat !== false); }
+    } catch (e) { /* player not ready yet: onReady starts it */ }
+  }
+
+  function musicPlay(id) {
+    var t = findMusic(id);
+    if (!t) return;
+    var p = parseYouTube(t.url);
+    if (!p) { toast('That isn’t a YouTube link I can play'); return; }
+    if (music.cur && String(music.cur.id) === String(t.id) && music.player) { musicToggle(); return; } // the playing tile: pause / resume
+    music.cur = t; music.p = p; music.state = -1;
+    renderMusic();
+    loadYouTubeApi(function () {
+      if (music.player) { startCurrent(); return; }
+      var vars = { autoplay: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3 };
+      if (location.origin && location.origin !== 'null') vars.origin = location.origin;
+      music.player = new YT.Player('ytPlayer', {
+        width: '100%', height: '100%',
+        events: {
+          onReady: function () {
+            var f = music.player.getIframe && music.player.getIframe();
+            if (f) f.setAttribute('tabindex', '-1'); // the remote must never move into the player
+            startCurrent();
+          },
+          onStateChange: onMusicState,
+          onError: onMusicError
+        },
+        playerVars: vars
+      });
+    });
+  }
+
+  function onMusicState(e) {
+    if (!music.cur) return;
+    music.state = e.data;
+    if (e.data === YT_ENDED && settings.musicRepeat !== false) { // relaxing sounds: start again
+      try { if (music.p && music.p.list && !music.p.v) music.player.playVideoAt(0); else { music.player.seekTo(0, true); music.player.playVideo(); } } catch (x) { /* ignore */ }
+    }
+    updateMusicNow();
+    if (ui.page === 'music') renderMusic();
+  }
+  function onMusicError(e) {
+    var why = e.data === 101 || e.data === 150 ? 'The owner of this video only allows it to play on YouTube itself — pick another one'
+      : e.data === 100 ? 'This video was removed or is private'
+      : e.data === 2 ? 'That YouTube link isn’t valid' : 'This video can’t be played here';
+    toast(why, 6000);
+    music.cur = null; music.state = -1;
+    try { music.player.stopVideo(); } catch (x) { /* ignore */ }
+    updateMusicNow(); renderMusic();
+  }
+
+  function musicToggle() {
+    if (!music.cur || !music.player) return;
+    try {
+      if (musicIsPlaying()) music.player.pauseVideo();
+      else if (music.state === YT_ENDED) startCurrent();
+      else music.player.playVideo();
+    } catch (e) { /* not ready yet */ }
+  }
+  function musicStop() {
+    try { if (music.player) music.player.stopVideo(); } catch (e) { /* ignore */ }
+    music.cur = null; music.p = null; music.state = -1;
+    renderMusic();
+    if (ui.page === 'music') Nav.focus(document.querySelector('#musicGrid .mtile'));
+  }
+  function musicRepeat() {
+    settings.musicRepeat = settings.musicRepeat === false;
+    var stored = lsGet(LS.settings, {}); stored.musicRepeat = settings.musicRepeat; lsSet(LS.settings, stored);
+    try { if (music.player && music.p && music.p.list && !music.p.v) music.player.setLoop(settings.musicRepeat); } catch (e) { /* ignore */ }
+    updateMusicNow();
+    toast(settings.musicRepeat ? 'Repeat on — the sound starts again when it ends' : 'Repeat off');
+  }
+
+  var musicRemoveTimer;
+  function musicRemove(btn) {
+    var cur = music.cur;
+    if (!cur) return;
+    if (!btn.classList.contains('armed')) { // OK twice to remove
+      btn.classList.add('armed');
+      btn.innerHTML = icon('trash') + 'OK again to remove';
+      clearTimeout(musicRemoveTimer);
+      musicRemoveTimer = setTimeout(function () { btn.classList.remove('armed'); btn.innerHTML = icon('trash') + 'Remove'; }, 3500);
+      return;
+    }
+    clearTimeout(musicRemoveTimer);
+    btn.classList.remove('armed'); btn.innerHTML = icon('trash') + 'Remove';
+    var id = String(cur.id);
+    musicStop();
+    if (musicFromSheet()) {
+      var backup = state.music;
+      state.music = state.music.filter(function (t) { return String(t.id) !== id; });
+      renderMusic();
+      api('music.delete', { id: id }).then(function (j) { setMusicFromSheet(j.music); })
+        .catch(function (err) { state.music = backup; renderMusic(); toast('Couldn’t remove — ' + err.message, 5000); });
+    } else {
+      saveLocalMusic(musicList().filter(function (t) { return String(t.id) !== id; }));
+      renderMusic();
+    }
+    toast('Removed');
+  }
+
+  function openAddMusic() {
+    openModal(
+      '<h3>Add a sound</h3>' +
+      '<p class="lead">' + (musicFromSheet()
+        ? 'Easiest on your phone: open the shared sheet → <b>Music</b> tab → paste a YouTube link in the “YouTube link” column. Or type one here.'
+        : 'Type a YouTube link — the short youtu.be/… form is quickest.') + '</p>' +
+      '<form autocomplete="off" onsubmit="return false">' +
+      '<label class="field"><span>YouTube link</span><input class="input" id="musicUrl" maxlength="500" spellcheck="false" data-noshift placeholder="e.g. youtu.be/eKFTSSKCzWA" data-autofocus></label>' +
+      '<label class="field"><span>Name (optional)</span><input class="input" id="musicName" maxlength="120" placeholder="Filled in from YouTube if left empty"></label>' +
+      '<div class="btn-row"><button type="button" class="btn focusable" data-action="close">Cancel</button>' +
+      '<button type="button" class="btn primary focusable" data-action="submit-music">' + icon('plus') + 'Add</button></div></form>');
+  }
+  function submitMusic() {
+    var url = (($('musicUrl') || {}).value || '').trim(), name = (($('musicName') || {}).value || '').trim();
+    var p = parseYouTube(url);
+    if (!p) { toast('That doesn’t look like a YouTube link'); return; }
+    if (!/^https?:\/\//i.test(url)) url = canonicalYouTube(p);
+    closeModal();
+    var item = { id: 'tmp' + Date.now(), title: name, url: url };
+    if (musicFromSheet()) {
+      state.music = state.music.concat([item]);
+      renderMusic();
+      api('music.add', { url: url, title: name }).then(function (j) { setMusicFromSheet(j.music); })
+        .catch(function (err) {
+          state.music = state.music.filter(function (t) { return t.id !== item.id; });
+          renderMusic(); toast('Couldn’t add — ' + err.message, 5000);
+        });
+    } else {
+      item.id = 'l' + Date.now();
+      saveLocalMusic(musicList().concat([item]));
+      renderMusic();
+    }
+    toast('Added — press OK on it to play');
+    setTimeout(function () { Nav.focus(document.querySelector('#musicGrid [data-key="mu:' + item.id + '"]') || document.querySelector('#musicGrid .madd')); }, 300);
+  }
+
+  // If anything ever puts the highlight inside the YouTube player, take it back: the remote's
+  // keys would otherwise go to YouTube and the dashboard would stop responding.
+  window.addEventListener('blur', function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (a && a.tagName === 'IFRAME') { try { a.blur(); window.focus(); } catch (e) { /* ignore */ } Nav.focusDefault(); }
+    }, 0);
+  });
+
   // ------------------------------------------------------------------ month calendar
   function monthStart() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth() + ui.monthOffset, 1); }
   function monthKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
@@ -1560,7 +1838,7 @@
     if (apiChanged) {
       state.events = []; state.tasks = []; state.updated = null; state.errShown = false;
       state.meals = {}; state.mealDates = {}; state.monthCache = {};
-      state.groceries = [];
+      state.groceries = []; state.music = null;
       if (mode() === 'local') { mergeMeals(objToMealList(lsGet(LS.meals, {}))); state.groceries = lsGet(LS.groceries, []); }
       loadDashboard();
       loadPhotos(true);
@@ -1757,6 +2035,7 @@
       return false;
     }
     if (!modal.hidden) return false;
+    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && music.cur) { musicToggle(); return true; } // remote play/pause = music
     if (body.classList.contains('photo-mode')) {
       if (dir === 'right') { showPhoto(1); return true; }
       if (dir === 'left') { showPhoto(-1); return true; }
@@ -1765,7 +2044,7 @@
     }
     if (e.key === 'MediaTrackNext' || e.keyCode === 176 || e.key === 'MediaFastForward') { showPhoto(1); return true; }
     if (e.key === 'MediaTrackPrevious' || e.keyCode === 177 || e.key === 'MediaRewind') { showPhoto(-1); return true; }
-    if (e.key === 'MediaPlayPause' || e.keyCode === 179) { enterPhotoMode(); return true; }
+    if (e.key === 'MediaPlayPause' || e.keyCode === 179) { if (music.cur) musicToggle(); else enterPhotoMode(); return true; }
     return false;
   });
 
@@ -1827,6 +2106,14 @@
       // groceries
       case 'g-toggle': toggleGrocery(el); break;
       case 'g-delete': deleteGrocery(el); break;
+      // music
+      case 'music-play': musicPlay(el.getAttribute('data-id')); break;
+      case 'music-toggle': musicToggle(); break;
+      case 'music-stop': musicStop(); break;
+      case 'music-repeat': musicRepeat(); break;
+      case 'music-remove': musicRemove(el); break;
+      case 'music-add': openAddMusic(); break;
+      case 'submit-music': submitMusic(); break;
       case 'add-grocery': openAddGrocery(); break;
       case 'submit-grocery': submitGrocery(); break;
       case 'clear-groceries': clearTickedGroceries(); break;
@@ -1920,7 +2207,7 @@
   }
   function reloadIfIdle() {
     if (!pendingVersion) return;
-    if (!modal.hidden || Date.now() - lastActivity < 60e3) { setTimeout(reloadIfIdle, 30e3); return; }
+    if (!modal.hidden || Date.now() - lastActivity < 60e3 || musicIsPlaying()) { setTimeout(reloadIfIdle, 30e3); return; } // never cut off the music
     try { sessionStorage.setItem('mb.resumePhoto', body.classList.contains('photo-mode') ? '1' : ''); } catch (e) { /* ignore */ }
     location.reload();
   }
@@ -1933,10 +2220,21 @@
     var n = new Date(), t = new Date(n);
     t.setHours(4, 0, 0, 0);
     if (t <= n) t.setDate(t.getDate() + 1);
-    setTimeout(function () { if (navigator.onLine !== false) location.reload(); else scheduleReload(); }, t - n);
+    setTimeout(function () {
+      if (musicIsPlaying()) { setTimeout(scheduleReload, 30 * 60e3); return; } // music on at 4am: try again later
+      if (navigator.onLine !== false) location.reload(); else scheduleReload();
+    }, t - n);
   })();
 
   // ------------------------------------------------------------------ demo data (?demo=1)
+  var DEMO_MUSIC = [
+    { id: 'dm1', title: 'Forest waterfall & birds', url: 'https://www.youtube.com/watch?v=eKFTSSKCzWA' },
+    { id: 'dm2', title: 'Gentle night rain', url: 'https://www.youtube.com/watch?v=q76bMs-NwRk' },
+    { id: 'dm3', title: 'Relaxing piano & water', url: 'https://www.youtube.com/watch?v=77ZozI0rw7w' },
+    { id: 'dm4', title: 'Waterfall with soft music', url: 'https://www.youtube.com/watch?v=lE6RYpe9IT0' },
+    { id: 'dm5', title: 'Rainstorm for deep sleep', url: 'https://www.youtube.com/watch?v=yIQd2Ya0Ziw' },
+    { id: 'dm6', title: 'Flying — meditation music', url: 'https://www.youtube.com/watch?v=1ZYbU82GVz4' }
+  ];
   var DEMO_PHOTOS = [
     { src: 'https://picsum.photos/id/1015/1920/1080', w: 1920, h: 1080 },
     { src: 'https://picsum.photos/id/1036/1920/1080', w: 1920, h: 1080 },
