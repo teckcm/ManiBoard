@@ -738,7 +738,8 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 .music-panel { flex: 1; min-width: 0; }
 .music-now { display: flex; align-items: center; gap: 2.2rem; padding: 0.4rem 1.8rem 1.4rem; flex: none; }
 .music-video {
-  position: relative; flex: none; width: 34rem; aspect-ratio: 16 / 9; border-radius: 1.1rem; overflow: hidden;
+  /* Small, like album art. YouTube's rules: the player stays visible, uncovered and at least 200 x 200 px. */
+  position: relative; flex: none; width: max(200px, 18rem); height: max(200px, 18rem); overflow: hidden;
   background: #000; box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
 }
 .music-video iframe, #ytPlayer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
@@ -786,9 +787,9 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 .madd .mthumb { background: none; border: 1px dashed rgba(255, 255, 255, 0.25); box-sizing: border-box; }
 .madd .mthumb .ic { color: var(--accent); }
 .madd .mname { color: var(--muted); }
-/* tall screens and phones: the player sits above the controls */
-.portrait .music-now, .mobile .music-now { flex-direction: column; align-items: stretch; gap: 1.2rem; }
-.portrait .music-video, .mobile .music-video { width: 100%; }
+/* phones: the player sits above the controls */
+.mobile .music-now { flex-direction: column; align-items: stretch; gap: 1.2rem; }
+.mobile .music-video { align-self: center; }
 .mobile .music-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mobile .music-panel { flex: none; width: auto; }
 .mobile .music-title { font-size: 1.8rem; }
