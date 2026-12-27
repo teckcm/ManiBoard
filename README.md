@@ -12,7 +12,7 @@ Pressing ▼ from inside a window always lands on that window's own tab, and **B
    - The **Water** card shows today's total against your goal. Add a drink there, or by tapping an **NFC tag** with a phone ([how](#water-tracking-with-an-nfc-tag)).
 2. **Month**: a full month calendar. Press OK on a day to see all its events.
 3. **Meals**: a Monday–Sunday meal planner with the **grocery list** beside it.
-4. **Music**: tiles for your favourite YouTube sounds (rain, waterfalls, relaxing music). Press OK on a tile and it plays right there, inside the dashboard. It keeps playing in the other windows and in photo mode. OK on the playing tile, or the remote's play/pause key, pauses it.
+4. **Music**: tiles for your favourite YouTube sounds (rain, waterfalls, relaxing music). Press OK on a tile and it plays right there, inside the dashboard. The video is kept small, like album art, beside the title and buttons. It keeps playing in the other windows and in photo mode. OK on the playing tile, or the remote's play/pause key, pauses it.
 5. **Settings**: every choice saves the moment you pick it, so there's no Save button.
 
 The meal plan and grocery list live in a **Google Sheet you share with your family**. Anyone can edit it from the Google Sheets app on their phone, or from the TV, and it syncs both ways.

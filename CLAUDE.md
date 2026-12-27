@@ -121,9 +121,13 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
   keeps playing in other windows and in photo mode. The iframe has `pointer-events:none` and
   `tabindex=-1`, and a `window` blur guard pulls focus back if it ever enters the iframe (otherwise
   the remote goes dead).
+- The owner wants a music player and would rather not see the video. YouTube's API rules forbid hiding or covering
+  the player and require at least 200 x 200 px, so on 2026-12-27 they chose a small square video beside the title and
+  buttons (`.music-video`). Keep it uncovered and never below 200 px. A player with no video needs non-YouTube audio links.
 - Don't reload (self-update or the 4 am daily reload) while music is playing.
-- YouTube Premium does **not** apply. The embedded player isn't signed in, and Google blocks sign-in
-  in kiosk WebViews. Errors 101/150 mean the owner disallows embedding: show a message, pick another.
+- YouTube Premium normally does **not** apply: it needs the browser signed in to the Premium account with
+  YouTube cookies allowed, and Google usually blocks sign-in in kiosk WebViews (Fully's FAQ has a workaround: Fake
+  User Agent = Edge, not tested on this TV). The page uses the normal youtube.com player, not youtube-nocookie. Errors 101/150 mean the owner disallows embedding: show a message, pick another.
 - If audio won't start on the TV, the owner should turn on Fully → Web Content Settings → Autoplay Videos.
 - YouTube embeds don't work from `file://`. Test over `http://` (for example `python -m http.server`).
 
