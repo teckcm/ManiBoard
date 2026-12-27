@@ -128,6 +128,11 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 - YouTube Premium normally does **not** apply: it needs the browser signed in to the Premium account with
   YouTube cookies allowed, and Google usually blocks sign-in in kiosk WebViews (Fully's FAQ has a workaround: Fake
   User Agent = Edge, not tested on this TV). The page uses the normal youtube.com player, not youtube-nocookie. Errors 101/150 mean the owner disallows embedding: show a message, pick another.
+- Settings → Play music in (`settings.musicIn`): `here` (default, embedded player), `app` or `app-stay`. The last two hand
+  the link to the TV's YouTube app (`com.google.android.youtube.tv`) with `fully.startApplication`, so Premium applies.
+  `app` also calls `fully.bringToForeground(10000)`. Needs Fully's JavaScript Interface; without it the sound plays here and a
+  toast says why. `music.app` is true then, and the page can't see or control playback. **Not tested on the TV yet:** whether
+  the YouTube app keeps playing in the background (2020 articles say it stopped) and whether Fully comes back by itself.
 - If audio won't start on the TV, the owner should turn on Fully → Web Content Settings → Autoplay Videos.
 - YouTube embeds don't work from `file://`. Test over `http://` (for example `python -m http.server`).
 

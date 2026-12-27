@@ -1389,7 +1389,7 @@
   // or — with an older Code.gs — from this TV's own list. OK on a tile plays it right here in
   // YouTube's embedded player, so Fully Kiosk never leaves the page, and it keeps playing in
   // the other windows and in photo mode. OK on the playing tile pauses / resumes it.
-  var music = { cur: null, p: null, player: null, apiLoading: false, state: -1 };
+  var music = { cur: null, p: null, player: null, apiLoading: false, state: -1, app: false }; // app = handed to the TV's YouTube app
   var musicTitles = lsGet(LS.musicTitles, {}); // link → name looked up on YouTube
   var YT_PLAYING = 1, YT_PAUSED = 2, YT_ENDED = 0, YT_BUFFERING = 3;
 
@@ -1449,7 +1449,7 @@
       var p = parseYouTube(t.url), on = music.cur && String(music.cur.id) === String(t.id);
       html += '<button class="mtile focusable' + (on ? ' playing' : '') + '" data-action="music-play" data-id="' + esc(t.id) + '" data-key="mu:' + esc(t.id) + '">' +
         '<span class="mthumb">' + (p && p.v ? '<img src="https://i.ytimg.com/vi/' + p.v + '/hqdefault.jpg" alt="">' : icon('music')) +
-        (on ? '<span class="mbadge">' + (music.state === YT_PAUSED ? 'Paused' : 'Playing') + '</span>' : '') + '</span>' +
+        (on ? '<span class="mbadge">' + (music.app ? 'YouTube app' : music.state === YT_PAUSED ? 'Paused' : 'Playing') + '</span>' : '') + '</span>' +
         '<span class="mname">' + esc(p ? musicName(t) : 'Not a YouTube link: ' + t.url) + '</span></button>';
     });
     html += '<button class="mtile madd focusable" data-action="music-add" data-key="mu:add"><span class="mthumb">' + icon('plus') +
@@ -1468,14 +1468,19 @@
       st === YT_ENDED ? 'Finished' : 'Starting…';
     var tg = $('musicToggle');
     tg.innerHTML = icon(busy ? 'pause' : 'play') + (busy ? 'Pause' : 'Play');
+    if (cur && music.app) { // the page can't see or control what the YouTube app is doing
+      $('musicState').textContent = 'Opened in the YouTube app';
+      tg.innerHTML = icon('play') + 'Open YouTube';
+    }
     tg.disabled = !cur;
     $('musicRemove').disabled = !cur;
-    document.querySelector('[data-action="music-stop"]').disabled = !cur;
+    document.querySelector('[data-action="music-stop"]').disabled = !cur || music.app;
+    $('musicRepeat').disabled = music.app;
     $('musicRepeat').setAttribute('aria-pressed', String(settings.musicRepeat !== false));
-    document.querySelector('.music-video').classList.toggle('has-sound', !!cur);
+    document.querySelector('.music-video').classList.toggle('has-sound', !!cur && !music.app);
     body.classList.toggle('music-playing', !!(cur && st === YT_PLAYING));
   }
-  function musicIsPlaying() { return !!(music.cur && (music.state === YT_PLAYING || music.state === YT_BUFFERING)); }
+  function musicIsPlaying() { return !!(music.cur && !music.app && (music.state === YT_PLAYING || music.state === YT_BUFFERING)); }
 
   function loadYouTubeApi(cb) {
     if (window.YT && window.YT.Player) { cb(); return; }
@@ -1504,15 +1509,41 @@
     } catch (e) { /* player not ready yet: onReady starts it */ }
   }
 
+  // Optional (Settings → Play music in): hand the sound to the TV's own YouTube app, which is signed
+  // in to the owner's account, so Premium applies and there are no ads. Needs Fully's JavaScript
+  // interface. Fully does the waiting for the trip back, because page timers may stop in the background.
+  var YT_APP = 'com.google.android.youtube.tv', APP_RETURN_MS = 10000;
+  function musicIn() { return settings.musicIn === 'app' || settings.musicIn === 'app-stay' ? settings.musicIn : 'here'; }
+  function openYouTubeApp(p) { // p = null just brings the app to the front
+    var f = window.fully;
+    if (!f || typeof f.startApplication !== 'function') return false;
+    try {
+      if (p) f.startApplication(YT_APP, 'android.intent.action.VIEW', canonicalYouTube(p));
+      else f.startApplication(YT_APP);
+    } catch (e) { return false; }
+    if (p && musicIn() === 'app') { try { f.bringToForeground(APP_RETURN_MS); } catch (e) { /* the remote's Back or Home still returns */ } }
+    return true;
+  }
+
   function musicPlay(id) {
     var t = findMusic(id);
     if (!t) return;
     var p = parseYouTube(t.url);
     if (!p) { toast('That isn’t a YouTube link I can play'); return; }
-    if (music.cur && String(music.cur.id) === String(t.id) && music.player) { musicToggle(); return; } // the playing tile: pause / resume
-    music.cur = t; music.p = p; music.state = -1;
+    if (music.cur && String(music.cur.id) === String(t.id) && !music.app && music.player) { musicToggle(); return; } // the playing tile: pause / resume
+    if (musicIn() !== 'here') {
+      if (openYouTubeApp(p)) {
+        try { if (music.player) music.player.stopVideo(); } catch (e) { /* ignore */ }
+        music.cur = t; music.p = p; music.state = -1; music.app = true;
+        renderMusic();
+        return;
+      }
+      toast('Playing here instead. To use the YouTube app, turn on JavaScript Interface in Fully’s Advanced Web Settings', 8000);
+    }
+    music.cur = t; music.p = p; music.state = -1; music.app = false;
     renderMusic();
     loadYouTubeApi(function () {
+      if (music.app) return; // handed to the YouTube app while this was loading
       if (music.player) { startCurrent(); return; }
       var vars = { autoplay: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3 };
       if (location.origin && location.origin !== 'null') vars.origin = location.origin;
@@ -1533,7 +1564,7 @@
   }
 
   function onMusicState(e) {
-    if (!music.cur) return;
+    if (!music.cur || music.app) return;
     music.state = e.data;
     if (e.data === YT_ENDED && settings.musicRepeat !== false) { // relaxing sounds: start again
       try { if (music.p && music.p.list && !music.p.v) music.player.playVideoAt(0); else { music.player.seekTo(0, true); music.player.playVideo(); } } catch (x) { /* ignore */ }
@@ -1542,6 +1573,7 @@
     if (ui.page === 'music') renderMusic();
   }
   function onMusicError(e) {
+    if (music.app) return;
     var why = e.data === 101 || e.data === 150 ? 'The owner of this video only allows it to play on YouTube itself — pick another one'
       : e.data === 100 ? 'This video was removed or is private'
       : e.data === 2 ? 'That YouTube link isn’t valid' : 'This video can’t be played here';
@@ -1552,6 +1584,7 @@
   }
 
   function musicToggle() {
+    if (music.cur && music.app) { openYouTubeApp(null); return; }
     if (!music.cur || !music.player) return;
     try {
       if (musicIsPlaying()) music.player.pauseVideo();
@@ -1561,7 +1594,7 @@
   }
   function musicStop() {
     try { if (music.player) music.player.stopVideo(); } catch (e) { /* ignore */ }
-    music.cur = null; music.p = null; music.state = -1;
+    music.cur = null; music.p = null; music.state = -1; music.app = false;
     renderMusic();
     if (ui.page === 'music') Nav.focus(document.querySelector('#musicGrid .mtile'));
   }
@@ -1925,6 +1958,8 @@
       '<div class="field"><span>Show in photo mode</span><div class="seg">' +
         piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('water', 'Water') + piToggle('calendar', 'Calendar') + piToggle('weather', 'Weather') + '</div>' +
       '<div class="hint">Small see-through cards on the photo: events, to-do, meals and water top-left, the month calendar top-right, weather bottom-left. OK turns each one on or off.</div></div>' +
+      '<div class="field"><span>Play music in</span>' + seg('musicIn', [['here', 'Dashboard'], ['app', 'YouTube app, come back'], ['app-stay', 'YouTube app, stay there']], musicIn()) +
+      '<div class="hint">The YouTube app uses the account signed in on this TV, so Premium means no ads. Come back returns here after 10 seconds. If the music stops then, choose stay there. Needs JavaScript Interface turned on in Fully.</div></div>' +
       '<div class="field"><span>Water NFC tag</span><div class="seg"><button type="button" class="btn focusable" data-action="nfc-setup">' + icon('drop') + 'Set up a tag</button></div>' +
       '<div class="hint">Do this on your phone. Tapping the tag then logs a drink, and it shows here within about 3 minutes.</div></div>' +
       '<div class="field"><span>Screen</span>' + seg('orientation',
@@ -1997,6 +2032,7 @@
       orientation: segValue('orientation', f) || 'landscape',
       autoPhotoMinutes: Math.max(0, parseFloat(segValue('autoPhotoMinutes', f)) || 0),
       photoFit: segValue('photoFit', f) === 'fill' ? 'fill' : 'fit',
+      musicIn: segValue('musicIn', f) || 'here',
       photoInfo: {}
     };
     var pis = f.querySelectorAll('[data-action="pi-toggle"]');
@@ -2216,6 +2252,7 @@
       return false;
     }
     if (!modal.hidden) return false;
+    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && music.app) return false; // left to Android, so it can reach the YouTube app
     if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && music.cur) { musicToggle(); return true; } // remote play/pause = music
     if (body.classList.contains('photo-mode')) {
       if (dir === 'right') { showPhoto(1); return true; }
