@@ -92,7 +92,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 - **Month**, **Meals** (planner + Groceries): from the shared Google Sheet.
 - **Music:** tiles of YouTube links. OK plays inside the page with the YouTube IFrame API; the kiosk
   must never leave the page. See Music below.
-- **Radio:** Favourites, Hindi and Sindhi stations. See Radio below.
+- **Radio:** Favourites, Hindi, Hindi devotional and Sindhi stations. See Radio below.
 - **Settings:** a full window, every field a group. The clock font is fixed (Poppins thin through
   `--clock-font`); there is no font picker any more.
 
@@ -140,7 +140,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 
 ## Radio
 
-- Stations are in `js/stations.js`; the owner wants only Hindi and Sindhi, and no ads where possible. Streams must be
+- Stations are in `js/stations.js`; the owner wants only Hindi (including devotional) and Sindhi, and no ads where possible. Streams must be
   https and plain MP3/AAC (no `.m3u8`). Zeno-hosted and commercial stations can carry ads, so their notes say so.
 - One `Audio` object plays everything. Keep reusing it: a new one would need a fresh key press to be allowed to start,
   which breaks reconnecting after a drop. Four tries, then "Not reachable".
