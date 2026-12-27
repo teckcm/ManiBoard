@@ -10,7 +10,7 @@
   var LS = {
     settings: 'mb.settings', todos: 'mb.todos', cache: 'mb.cache', photos: 'mb.photos', geo: 'mb.geo', weather: 'mb.weather',
     meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles',
-    waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
+    radioFavs: 'mb.radioFavs', waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
   var $ = function (id) { return document.getElementById(id); };
@@ -112,6 +112,8 @@
     sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
     plus: '<path d="M5 12h14M12 5v14"/>',
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    radio: '<path d="M4 9h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1Z"/><path d="M7 9 17 3"/><circle cx="8.5" cy="15" r="2.5"/><path d="M15 13h3M15 17h3"/>',
+    star: '<path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8Z"/>',
     play: '<path d="M7 4.5v15l12.5-7.5z"/>',
     pause: '<path d="M8 4.5v15M16 4.5v15"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
@@ -1148,7 +1150,7 @@
 
   // ------------------------------------------------------------------ pages
   var ui = { page: 'home', monthOffset: 0, weekOffset: 0 };
-  var PAGE_NAMES = ['home', 'month', 'meals', 'music', 'settings'];
+  var PAGE_NAMES = ['home', 'month', 'meals', 'music', 'radio', 'settings'];
   var pageLoadTimer = null;
 
   function showPage(name, force) {
@@ -1173,6 +1175,7 @@
     if (name === 'meals') { renderMealsPage(); renderGroceries(); }
     if (name === 'settings') renderSettings();
     if (name === 'music') renderMusic();
+    if (name === 'radio') renderRadio();
     // Fetch only once the highlight stops on a window, not for every tab passed on the way.
     clearTimeout(pageLoadTimer);
     pageLoadTimer = setTimeout(function () {
@@ -1510,6 +1513,7 @@
     var p = parseYouTube(t.url);
     if (!p) { toast('That isn’t a YouTube link I can play'); return; }
     if (music.cur && String(music.cur.id) === String(t.id) && music.player) { musicToggle(); return; } // the playing tile: pause / resume
+    radioClear();
     music.cur = t; music.p = p; music.state = -1;
     renderMusic();
     loadYouTubeApi(function () {
@@ -1645,6 +1649,130 @@
       if (a && a.tagName === 'IFRAME') { try { a.blur(); window.focus(); } catch (e) { /* ignore */ } Nav.focusDefault(); }
     }, 0);
   });
+
+  // ------------------------------------------------------------------ radio
+  // Live stations from js/stations.js, played by a plain Audio object, so it keeps going in the other
+  // windows and in photo mode. Radio is live: "stop" drops the connection and "play" joins again now.
+  // Only one of Music and Radio plays at a time.
+  var RADIO_TRIES = 4, RADIO_WAIT = 15e3;
+  var radio = { cur: null, state: 'stopped', audio: null, live: false, tries: 0, timer: null };
+
+  function radioIsPlaying() { return radio.state === 'playing' || radio.state === 'connecting'; }
+  function soundIsPlaying() { return musicIsPlaying() || radioIsPlaying(); }
+  function findStation(id) {
+    return (window.MANIBOARD_STATIONS || []).filter(function (s) { return s.id === id; })[0] || null;
+  }
+
+  // Favourites are station ids, saved on this device, in the order they were added.
+  function radioFavs() { return lsGet(LS.radioFavs, []); }
+  function isRadioFav(s) { return radioFavs().indexOf(s.id) >= 0; }
+
+  function radioTile(s, section) { // a favourite is listed twice, so the section is part of its key
+    var on = radio.cur === s && radioIsPlaying();
+    return '<button class="rtile focusable' + (on ? ' playing' : '') + '" data-action="radio-play" data-id="' + esc(s.id) + '" data-key="ra:' + section + ':' + esc(s.id) + '">' +
+      icon(on ? 'stop' : 'radio') + '<span class="rtext"><span class="mname">' + esc(s.name) + '</span><span class="rnote">' + esc(s.note) + '</span></span></button>';
+  }
+  function radioSection(title, list, empty) {
+    return '<h3 class="radio-lang">' + title + '</h3>' + (list.length
+      ? '<div class="radio-grid">' + list.map(function (s) { return radioTile(s, title); }).join('') + '</div>'
+      : '<p class="radio-empty">' + empty + '</p>');
+  }
+  function renderRadio() {
+    var all = window.MANIBOARD_STATIONS || [];
+    var html = radioSection('Favourites', radioFavs().map(findStation).filter(Boolean), 'Play a station, then press Favourite above to keep it here.');
+    ['Hindi', 'Sindhi'].forEach(function (lang) {
+      html += radioSection(lang, all.filter(function (s) { return s.lang === lang; }), 'No stations');
+    });
+    rerender($('radioList'), html);
+    var busy = radioIsPlaying(), tg = $('radioToggle');
+    $('radioTitle').textContent = radio.cur ? radio.cur.name : 'Pick a station below';
+    $('radioState').textContent = { playing: 'On air', connecting: 'Connecting…', failed: 'Not reachable', stopped: radio.cur ? 'Stopped' : 'Nothing playing' }[radio.state];
+    tg.innerHTML = icon(busy ? 'stop' : 'play') + (busy ? 'Stop' : 'Play');
+    tg.disabled = !radio.cur;
+    var fb = $('radioFav'), fav = !!radio.cur && isRadioFav(radio.cur);
+    fb.disabled = !radio.cur;
+    fb.setAttribute('aria-pressed', String(fav));
+    fb.innerHTML = icon('star') + (fav ? 'Remove favourite' : 'Favourite');
+  }
+  function setRadioState(s) {
+    if (radio.state === s) return;
+    radio.state = s;
+    if (ui.page === 'radio') renderRadio();
+  }
+
+  // One Audio object for everything: once a press on the remote has started it, the browser also lets it
+  // start again without a press, which reconnecting after a dropped stream needs.
+  function dropRadioAudio() {
+    clearTimeout(radio.timer);
+    var a = radio.audio;
+    if (a && radio.live) { radio.live = false; a.pause(); a.removeAttribute('src'); a.load(); } // without this the stream keeps downloading
+  }
+  function watchRadio() { clearTimeout(radio.timer); radio.timer = setTimeout(retryRadio, RADIO_WAIT); }
+  function radioAudio() {
+    if (radio.audio) return radio.audio;
+    var a = radio.audio = new Audio();
+    function live(f) { return function () { if (radio.live) f(); }; }
+    a.addEventListener('playing', live(function () {
+      clearTimeout(radio.timer);
+      setRadioState('playing');
+      radio.timer = setTimeout(function () { radio.tries = 0; }, 30e3); // steady again: a later drop gets fresh tries
+    }));
+    a.addEventListener('waiting', live(watchRadio));
+    a.addEventListener('error', live(retryRadio));
+    a.addEventListener('ended', live(retryRadio)); // a live stream only "ends" when the connection drops
+    return a;
+  }
+  function connectRadio() {
+    dropRadioAudio();
+    var a = radioAudio();
+    radio.live = true;
+    a.src = radio.cur.url;
+    watchRadio();
+    var pr = a.play();
+    if (pr && pr.catch) pr.catch(function (e) {
+      if (e.name !== 'NotAllowedError' || !radio.live) return; // anything else also arrives as an error event
+      radioStop();
+      toast('The browser blocked the sound. In Fully, turn on Web Content Settings → Autoplay Videos', 8000);
+    });
+  }
+  function retryRadio() {
+    var s = radio.cur;
+    dropRadioAudio();
+    if (++radio.tries >= RADIO_TRIES) {
+      setRadioState('failed');
+      toast(s.name + ' isn’t reachable right now. Try another station', 6000);
+      return;
+    }
+    setRadioState('connecting');
+    radio.timer = setTimeout(connectRadio, radio.tries * 1000);
+  }
+
+  function radioStart(s) {
+    if (music.cur) musicStop();
+    radio.cur = s; radio.tries = 0; radio.state = 'connecting';
+    connectRadio();
+    if (ui.page === 'radio') renderRadio();
+  }
+  function radioStop() { dropRadioAudio(); setRadioState('stopped'); }
+  function radioClear() { dropRadioAudio(); radio.cur = null; radio.state = 'stopped'; }
+  function radioToggle() {
+    if (!radio.cur) return;
+    if (radioIsPlaying()) radioStop(); else radioStart(radio.cur);
+  }
+  function radioFavToggle() {
+    var s = radio.cur;
+    if (!s) return;
+    var had = isRadioFav(s), favs = radioFavs().filter(function (id) { return id !== s.id; });
+    if (!had) favs.push(s.id);
+    lsSet(LS.radioFavs, favs);
+    renderRadio();
+    toast(s.name + (had ? ' removed from favourites' : ' added to favourites'));
+  }
+  function radioPlay(id) {
+    var s = findStation(id);
+    if (!s) return;
+    if (radio.cur === s) radioToggle(); else radioStart(s);
+  }
 
   // ------------------------------------------------------------------ water
   // Every drink is first written to a queue on this device, then sent to the sheet, so a tap on an
@@ -2217,6 +2345,7 @@
     }
     if (!modal.hidden) return false;
     if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && music.cur) { musicToggle(); return true; } // remote play/pause = music
+    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && radio.cur) { radioToggle(); return true; } // … or radio
     if (body.classList.contains('photo-mode')) {
       if (dir === 'right') { showPhoto(1); return true; }
       if (dir === 'left') { showPhoto(-1); return true; }
@@ -2295,6 +2424,10 @@
       case 'music-remove': musicRemove(el); break;
       case 'music-add': openAddMusic(); break;
       case 'submit-music': submitMusic(); break;
+      // radio
+      case 'radio-play': radioPlay(el.getAttribute('data-id')); break;
+      case 'radio-fav': radioFavToggle(); break;
+      case 'radio-toggle': radioToggle(); break;
       case 'add-grocery': openAddGrocery(); break;
       case 'submit-grocery': submitGrocery(); break;
       case 'clear-groceries': clearTickedGroceries(); break;
@@ -2395,7 +2528,7 @@
   }
   function reloadIfIdle() {
     if (!pendingVersion) return;
-    if (!modal.hidden || Date.now() - lastActivity < 60e3 || musicIsPlaying()) { setTimeout(reloadIfIdle, 30e3); return; } // never cut off the music
+    if (!modal.hidden || Date.now() - lastActivity < 60e3 || soundIsPlaying()) { setTimeout(reloadIfIdle, 30e3); return; } // never cut off the music
     try { sessionStorage.setItem('mb.resumePhoto', body.classList.contains('photo-mode') ? '1' : ''); } catch (e) { /* ignore */ }
     location.reload();
   }
@@ -2409,7 +2542,7 @@
     t.setHours(4, 0, 0, 0);
     if (t <= n) t.setDate(t.getDate() + 1);
     setTimeout(function () {
-      if (musicIsPlaying()) { setTimeout(scheduleReload, 30 * 60e3); return; } // music on at 4am: try again later
+      if (soundIsPlaying()) { setTimeout(scheduleReload, 30 * 60e3); return; } // music or radio on at 4am: try again later
       if (navigator.onLine !== false) location.reload(); else scheduleReload();
     }, t - n);
   })();

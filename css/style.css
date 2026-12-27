@@ -160,6 +160,7 @@ body.on-month .scrim, body.on-meals .scrim, body.on-settings .scrim { background
   font-size: 1.4rem; font-weight: 700; color: var(--muted);
 }
 .tab .ic { font-size: 1.7rem; }
+.portrait .tab { padding: 0.85rem 1.2rem; gap: 0.55rem; } /* six tabs have to fit across a portrait screen */
 .tab[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
 .tab[aria-current="page"]:focus, .tab[aria-current="page"]:hover { background: var(--accent); box-shadow: 0 0 0 0.22rem #fff; }
 .tab:focus, .tab:hover { color: var(--text); }
@@ -795,6 +796,29 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 .mobile .music-title { font-size: 1.8rem; }
 .mobile .page-music { flex-direction: column; }
 .mobile .music-now { padding: 0.4rem 1.2rem 1rem; }
+
+/* ---------- Window 6: Radio ---------- */
+body.on-radio .scrim { background: rgba(0, 0, 0, 0.55); }
+.page-radio { display: flex; }
+.radio-panel { flex: 1; min-width: 0; }
+.radio-now { padding: 0.4rem 1.8rem 1.4rem; flex: none; }
+.radio-now .btn[aria-pressed="true"] .ic { fill: currentColor; }
+.radio-empty { margin: 0.4rem 0.8rem 0.8rem; font-size: 1.2rem; color: var(--muted); }
+.radio-lang { margin: 1rem 0.8rem 0.2rem; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
+.radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; padding: 0.6rem 0.8rem 1rem; }
+.rtile {
+  display: flex; align-items: center; gap: 1.2rem; min-width: 0; padding: 1.2rem 1.3rem;
+  border: 0; border-radius: 1.1rem; background: rgba(255, 255, 255, 0.05); text-align: left;
+}
+.rtile > .ic { flex: none; font-size: 2.2rem; color: var(--accent); }
+.rtext { min-width: 0; }
+.rtile .mname { padding: 0; }
+.rnote { display: block; margin-top: 0.2rem; font-size: 1.05rem; color: var(--muted); }
+.rtile.playing { background: rgba(245, 185, 74, 0.16); }
+.rtile.playing .mname { color: var(--accent); }
+.mobile .radio-panel { flex: none; width: auto; }
+.mobile .radio-now { padding: 0.4rem 1.2rem 1rem; }
+.mobile .radio-grid { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- Water card (Home, photo mode, and after tapping an NFC tag) ---------- */
 :root { --water: #62bdf0; }
