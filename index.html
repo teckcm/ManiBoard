@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&family=Poppins:wght@200;300&display=swap" rel="stylesheet">
   <!-- ?v= is bumped on every update so browsers never mix old and new files -->
-  <link rel="stylesheet" href="css/style.css?v=2026-12-27d">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-27f">
 </head>
 <body class="no-photos on-home">
 <!-- #stage holds everything; it is rotated 90° when the TV is mounted in portrait -->
@@ -161,6 +161,29 @@
           <div class="scroll music-scroll"><div class="music-grid" id="musicGrid"></div></div>
         </section>
       </section>
+
+      <!-- ============ Page 6: Radio ============
+           The sound comes from an Audio object in app.js, so this page can be hidden while it plays. -->
+      <section class="page page-radio" data-page="radio" hidden>
+        <section class="panel radio-panel">
+          <div class="page-head">
+            <h2 class="page-title">Radio</h2>
+            <span class="panel-sub">Hindi and Sindhi stations</span>
+            <div class="page-clock" data-clock></div>
+          </div>
+          <div class="radio-now">
+            <div class="music-info">
+              <div class="music-state" id="radioState">Nothing playing</div>
+              <div class="music-title" id="radioTitle">&nbsp;</div>
+              <div class="music-controls">
+                <button class="btn primary focusable" data-action="radio-toggle" id="radioToggle"><span data-icon="play"></span>Play</button>
+                <button class="btn focusable" data-action="radio-fav" id="radioFav"><span data-icon="star"></span>Favourite</button>
+              </div>
+            </div>
+          </div>
+          <div class="scroll music-scroll" id="radioList"></div>
+        </section>
+      </section>
     </div>
 
     <!-- ============ Bottom bar: page selector + controls ============ -->
@@ -171,6 +194,7 @@
         <button class="tab focusable" data-action="page" data-page="month"><span data-icon="calendar"></span><span class="lbl">Month</span></button>
         <button class="tab focusable" data-action="page" data-page="meals"><span data-icon="meal"></span><span class="lbl">Meals</span></button>
         <button class="tab focusable" data-action="page" data-page="music"><span data-icon="music"></span><span class="lbl">Music</span></button>
+        <button class="tab focusable" data-action="page" data-page="radio"><span data-icon="radio"></span><span class="lbl">Radio</span></button>
         <button class="tab focusable" data-action="page" data-page="settings"><span data-icon="sliders"></span><span class="lbl">Settings</span></button>
       </div>
       <span class="status" id="status"></span>
@@ -188,8 +212,9 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-  <script src="config.js?v=2026-12-27d"></script>
-  <script src="js/nav.js?v=2026-12-27d"></script>
-  <script src="js/app.js?v=2026-12-27d"></script>
+  <script src="config.js?v=2026-12-27f"></script>
+  <script src="js/nav.js?v=2026-12-27f"></script>
+  <script src="js/stations.js?v=2026-12-27f"></script>
+  <script src="js/app.js?v=2026-12-27f"></script>
 </body>
 </html>

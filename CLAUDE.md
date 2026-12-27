@@ -13,10 +13,11 @@ Read the whole file before changing input handling, focus, photo mode, music or 
 
 | File | What it is |
 |---|---|
-| `index.html` | All markup: 5 windows (`.page[data-page]`), the bottom bar, the photo-mode overlays |
+| `index.html` | All markup: 6 windows (`.page[data-page]`), the bottom bar, the photo-mode overlays |
 | `js/nav.js` | D-pad navigation: spatial focus movement, groups, OK/Back, echo-tap guard, keyboard hooks |
 | `js/app.js` | Everything else: data loading, rendering, dialogs, on-screen keyboard, photos, music, weather, self-update |
 | `css/style.css` | Styles. Sized in `rem`, where 1rem = 1/120 of screen width in landscape or 1/67.5 in portrait (set in JS) |
+| `js/stations.js` | The Radio page's station list |
 | `config.js` | Public defaults. **Never put the Apps Script URL or key here**: the repo is public |
 | `apps-script/Code.gs` | Backend logic (Calendar, Tasks, Sheet with meals/groceries/music, Photos shared albums) |
 | `apps-script/Settings.gs` | **Template only.** The real KEY and album links live in the owner's Apps Script project |
@@ -91,6 +92,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 - **Month**, **Meals** (planner + Groceries): from the shared Google Sheet.
 - **Music:** tiles of YouTube links. OK plays inside the page with the YouTube IFrame API; the kiosk
   must never leave the page. See Music below.
+- **Radio:** Favourites, Hindi and Sindhi stations. See Radio below.
 - **Settings:** a full window, every field a group. The clock font is fixed (Poppins thin through
   `--clock-font`); there is no font picker any more.
 
@@ -135,6 +137,16 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
   the YouTube app keeps playing in the background (2020 articles say it stopped) and whether Fully comes back by itself.
 - If audio won't start on the TV, the owner should turn on Fully → Web Content Settings → Autoplay Videos.
 - YouTube embeds don't work from `file://`. Test over `http://` (for example `python -m http.server`).
+
+## Radio
+
+- Stations are in `js/stations.js`; the owner wants only Hindi and Sindhi, and no ads where possible. Streams must be
+  https and plain MP3/AAC (no `.m3u8`). Zeno-hosted and commercial stations can carry ads, so their notes say so.
+- One `Audio` object plays everything. Keep reusing it: a new one would need a fresh key press to be allowed to start,
+  which breaks reconnecting after a drop. Four tries, then "Not reachable".
+- Music and Radio never play together: starting one stops the other. Both block the self-update and 4 am reloads.
+- Favourites are station ids in localStorage (`mb.radioFavs`), per device. Never change a used id.
+- TuneIn's own player is an iframe with no remote control, so its stations are played from their own streams.
 
 ## Backend (`apps-script/Code.gs`)
 

@@ -1,0 +1,37 @@
+// Radio stations, in the order they appear on the Radio page. Add or remove lines freely.
+//   lang: 'Hindi' or 'Sindhi' (the section it shows under)
+//   url:  a direct MP3 or AAC stream. It must start with https:// (the page is https, so browsers block
+//         http streams), and it can't be an .m3u8 link (the player here doesn't read those).
+//   id:   never change it once used: favourites are saved by id.
+// All of them were checked on 2026-12-27: each played, and most named the song that was on.
+window.MANIBOARD_STATIONS = [
+  { id: 'hi-now', lang: 'Hindi', name: 'Bollywood Now', note: 'New film songs', url: 'https://drive.uber.radio/uber/bollywoodnow/icecast.audio' },
+  { id: 'hi-love', lang: 'Hindi', name: 'Bollywood Love', note: 'Romantic songs', url: 'https://drive.uber.radio/uber/bollywoodlove/icecast.audio' },
+  { id: 'hi-2010s', lang: 'Hindi', name: 'Bollywood 2010s', note: 'Hits of the 2010s', url: 'https://drive.uber.radio/uber/bollywood2010s/icecast.audio' },
+  { id: 'hi-2000s', lang: 'Hindi', name: 'Bollywood 2000s', note: 'Hits of the 2000s', url: 'https://drive.uber.radio/uber/bollywood2000s/icecast.audio' },
+  { id: 'hi-90s', lang: 'Hindi', name: 'Bollywood 90s', note: 'DesiZone Radio', url: 'https://www.desizoneradio.com/relay3' },
+  { id: 'hi-dance', lang: 'Hindi', name: 'Bollywood Dance', note: 'Party songs', url: 'https://drive.uber.radio/uber/bollywooddance/icecast.audio' },
+  { id: 'hi-srk', lang: 'Hindi', name: 'Shah Rukh Khan', note: 'Songs from his films', url: 'https://drive.uber.radio/uber/bollywoodshahrukhkhan/icecast.audio' },
+  { id: 'hi-alka', lang: 'Hindi', name: 'Alka Yagnik', note: 'Singer', url: 'https://drive.uber.radio/uber/bollywoodalkayagnik/icecast.audio' },
+  { id: 'hi-shreya', lang: 'Hindi', name: 'Shreya Ghoshal', note: 'Singer', url: 'https://drive.uber.radio/uber/bollywoodshreyaghosal/icecast.audio' },
+  // Hosted by Zeno, which can put adverts into its streams.
+  { id: 'hi-retro', lang: 'Hindi', name: 'Radio Retro Bollywood', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/v2zfmxef798uv' },
+  { id: 'hi-kishore', lang: 'Hindi', name: 'Kishore Kumar', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/0ghtfp8ztm0uv' },
+  { id: 'hi-lata', lang: 'Hindi', name: 'Lata Mangeshkar', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/g95zm67prfhvv' },
+  { id: 'hi-rafi', lang: 'Hindi', name: 'Mohammed Rafi', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/0zkr7x8ztm0uv' },
+  // From TuneIn's Bollywood list. They play straight from each station, because TuneIn's own player is a
+  // web page inside the page, which the remote can't work.
+  { id: 'hi-lycagold', lang: 'Hindi', name: 'Lyca Gold', note: 'On TuneIn · may have ads', url: 'https://listen-lycaradio.sharp-stream.com/1035.mp3' },
+  { id: 'hi-lyca', lang: 'Hindi', name: 'Lyca Radio', note: 'On TuneIn · may have ads', url: 'https://listen-lycaradio.sharp-stream.com/1458.mp3' },
+  { id: 'hi-namkin', lang: 'Hindi', name: 'Radio Namkin', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/yg1qhsbaqv5tv' },
+  { id: 'hi-hits', lang: 'Hindi', name: 'Hits of Bollywood', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/8ty8szwpwfeuv' },
+
+  { id: 'si-hd', lang: 'Sindhi', name: 'Radio Sindhi HD', note: 'Sindhi pop', url: 'https://stream.radiosindhi.com/proxy/radiosindhihd/stream' },
+  { id: 'si-classic', lang: 'Sindhi', name: 'Radio Sindhi Classic', note: 'Old Sindhi songs', url: 'https://stream.radiosindhi.com/proxy/classic/stream' },
+  { id: 'si-prime', lang: 'Sindhi', name: 'Radio Sindhi Prime', note: 'Sindhi pop and interviews', url: 'https://stream.radiosindhi.com/proxy/prime/stream' },
+  { id: 'si-vishwas', lang: 'Sindhi', name: 'Radio Sindhi Vishwas', note: 'Devotional', url: 'https://stream.radiosindhi.com/proxy/vishwas/stream' },
+  { id: 'si-kanwarram', lang: 'Sindhi', name: 'Bhagat Kanwarram', note: 'Radio Sindhi', url: 'https://stream.radiosindhi.com/proxy/bhagatkanwarram/stream' },
+  { id: 'si-dadashyam', lang: 'Sindhi', name: 'Dada Shyam', note: 'Radio Sindhi', url: 'https://stream.radiosindhi.com/proxy/dadashyam/stream' },
+  { id: 'si-satnam', lang: 'Sindhi', name: 'Satnam Sakhi', note: 'Radio Sindhi', url: 'https://stream.radiosindhi.com/proxy/satnamsakhi/stream' },
+  { id: 'si-voice', lang: 'Sindhi', name: 'Radio Voice of Sindh', note: 'From London', url: 'https://a12.asurahosting.com/listen/radio_voice_of_sindh_london/radio.mp3' }
+];
