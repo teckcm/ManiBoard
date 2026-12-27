@@ -141,7 +141,6 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
   which breaks reconnecting after a drop. Four tries, then "Not reachable".
 - Music and Radio never play together: starting one stops the other. Both block the self-update and 4 am reloads.
 - Favourites are station ids in localStorage (`mb.radioFavs`), per device. Never change a used id.
-- Remove station hides an id in `mb.radioHidden` (per device) and drops it from favourites. Restore brings all of them back.
 - TuneIn's own player is an iframe with no remote control, so its stations are played from their own streams.
 
 ## Backend (`apps-script/Code.gs`)

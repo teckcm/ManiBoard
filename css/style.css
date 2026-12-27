@@ -803,7 +803,6 @@ body.on-radio .scrim { background: rgba(0, 0, 0, 0.55); }
 .radio-panel { flex: 1; min-width: 0; }
 .radio-now { padding: 0.4rem 1.8rem 1.4rem; flex: none; }
 .radio-now .btn[aria-pressed="true"] .ic { fill: currentColor; }
-.radio-restore { margin: 0.6rem 0.8rem 1.2rem; }
 .radio-empty { margin: 0.4rem 0.8rem 0.8rem; font-size: 1.2rem; color: var(--muted); }
 .radio-lang { margin: 1rem 0.8rem 0.2rem; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
 .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; padding: 0.6rem 0.8rem 1rem; }

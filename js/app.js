@@ -10,7 +10,7 @@
   var LS = {
     settings: 'mb.settings', todos: 'mb.todos', cache: 'mb.cache', photos: 'mb.photos', geo: 'mb.geo', weather: 'mb.weather',
     meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles',
-    radioFavs: 'mb.radioFavs', radioHidden: 'mb.radioHidden', waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
+    radioFavs: 'mb.radioFavs', waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
   var $ = function (id) { return document.getElementById(id); };
@@ -1667,9 +1667,6 @@
   function radioFavs() { return lsGet(LS.radioFavs, []); }
   function isRadioFav(s) { return radioFavs().indexOf(s.id) >= 0; }
 
-  // Removed stations are only hidden on this device, so they can be brought back.
-  function radioHidden() { return lsGet(LS.radioHidden, []); }
-
   function radioTile(s, section) { // a favourite is listed twice, so the section is part of its key
     var on = radio.cur === s && radioIsPlaying();
     return '<button class="rtile focusable' + (on ? ' playing' : '') + '" data-action="radio-play" data-id="' + esc(s.id) + '" data-key="ra:' + section + ':' + esc(s.id) + '">' +
@@ -1681,12 +1678,11 @@
       : '<p class="radio-empty">' + empty + '</p>');
   }
   function renderRadio() {
-    var hidden = radioHidden(), all = (window.MANIBOARD_STATIONS || []).filter(function (s) { return hidden.indexOf(s.id) < 0; });
+    var all = window.MANIBOARD_STATIONS || [];
     var html = radioSection('Favourites', radioFavs().map(findStation).filter(Boolean), 'Play a station, then press Favourite above to keep it here.');
     ['Hindi', 'Hindi devotional', 'Sindhi'].forEach(function (lang) {
-      html += radioSection(lang, all.filter(function (s) { return s.lang === lang; }), 'All removed');
+      html += radioSection(lang, all.filter(function (s) { return s.lang === lang; }), 'No stations');
     });
-    if (hidden.length) html += '<button class="btn radio-restore focusable" data-action="radio-restore" data-key="ra:restore">' + icon('undo') + 'Bring back removed stations (' + hidden.length + ')</button>';
     rerender($('radioList'), html);
     var busy = radioIsPlaying(), tg = $('radioToggle');
     $('radioTitle').textContent = radio.cur ? radio.cur.name : 'Pick a station below';
@@ -1697,7 +1693,6 @@
     fb.disabled = !radio.cur;
     fb.setAttribute('aria-pressed', String(fav));
     fb.innerHTML = icon('star') + (fav ? 'Remove favourite' : 'Favourite');
-    $('radioRemove').disabled = !radio.cur;
   }
   function setRadioState(s) {
     if (radio.state === s) return;
@@ -1754,7 +1749,6 @@
 
   function radioStart(s) {
     if (music.cur) musicStop();
-    radioRemoveDisarm();
     radio.cur = s; radio.tries = 0; radio.state = 'connecting';
     connectRadio();
     if (ui.page === 'radio') renderRadio();
@@ -1773,35 +1767,6 @@
     lsSet(LS.radioFavs, favs);
     renderRadio();
     toast(s.name + (had ? ' removed from favourites' : ' added to favourites'));
-  }
-  var radioRemoveTimer;
-  function radioRemoveDisarm() {
-    clearTimeout(radioRemoveTimer);
-    var btn = $('radioRemove');
-    btn.classList.remove('armed'); btn.innerHTML = icon('trash') + 'Remove station';
-  }
-  function radioRemove(btn) {
-    var s = radio.cur;
-    if (!s) return;
-    if (!btn.classList.contains('armed')) { // OK twice to remove
-      btn.classList.add('armed');
-      btn.innerHTML = icon('trash') + 'OK again to remove';
-      clearTimeout(radioRemoveTimer);
-      radioRemoveTimer = setTimeout(radioRemoveDisarm, 3500);
-      return;
-    }
-    radioRemoveDisarm();
-    lsSet(LS.radioFavs, radioFavs().filter(function (id) { return id !== s.id; }));
-    lsSet(LS.radioHidden, radioHidden().filter(function (id) { return id !== s.id; }).concat([s.id]));
-    radioClear();
-    renderRadio();
-    Nav.focus(document.querySelector('#radioList .focusable')); // the button just pressed is now disabled
-    toast(s.name + ' removed. You can bring it back at the bottom of the list', 5000);
-  }
-  function radioRestore() {
-    lsSet(LS.radioHidden, []);
-    renderRadio();
-    toast('Removed stations are back');
   }
   function radioPlay(id) {
     var s = findStation(id);
@@ -2462,8 +2427,6 @@
       // radio
       case 'radio-play': radioPlay(el.getAttribute('data-id')); break;
       case 'radio-fav': radioFavToggle(); break;
-      case 'radio-remove': radioRemove(el); break;
-      case 'radio-restore': radioRestore(); break;
       case 'radio-toggle': radioToggle(); break;
       case 'add-grocery': openAddGrocery(); break;
       case 'submit-grocery': submitGrocery(); break;
