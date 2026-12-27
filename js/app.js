@@ -9,7 +9,8 @@
   // ------------------------------------------------------------------ basics
   var LS = {
     settings: 'mb.settings', todos: 'mb.todos', cache: 'mb.cache', photos: 'mb.photos', geo: 'mb.geo', weather: 'mb.weather',
-    meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles'
+    meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles',
+    waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
   var $ = function (id) { return document.getElementById(id); };
@@ -116,6 +117,8 @@
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
     repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>',
+    drop: '<path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0Z"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -384,6 +387,7 @@
     if (body.classList.contains('photo-mode')) ensureThisMonth();
     renderCalendar();   // drops finished events, updates "Now"
     renderNextMeals();  // switches meals at 10am and 9pm
+    renderWater();      // starts again from zero at midnight
   }
   function applyNightDim(d) {
     var nd = settings.nightDim || {}, on = false;
@@ -450,13 +454,14 @@
     meals: {},        // 'yyyy-mm-dd' → { breakfast, lunch, snack, dinner }
     mealDates: {},    // dates already fetched from the sheet
     groceries: [],    // [{ id, item, done }]
+    water: [],        // today's drinks in the sheet [{ id, date, time, ml }]
     music: null,      // [{ id, title, url }] from the sheet's Music tab (null = backend without music)
     monthCache: {},   // 'yyyy-mm' → { at, events }
     calendars: []     // calendars you can add events to [{ id, name, color, primary }]
   };
 
   function renderAll() {
-    renderCalendar(); renderTodos(); renderNextMeals(); renderGroceries();
+    renderCalendar(); renderTodos(); renderNextMeals(); renderGroceries(); renderWater();
     if (ui.page === 'meals') renderMealsPage();
     if (ui.page === 'month') renderMonth();
     if (ui.page === 'music') renderMusic();
@@ -480,6 +485,7 @@
       if (!state.demoLoaded) {
         var d = demoData();
         state.events = d.events; state.tasks = d.tasks; state.groceries = d.groceries;
+        state.water = d.water;
         mergeMeals(d.meals);
         state.calendars = [
           { id: 'demo-family', name: 'Family', color: '#8e24aa', primary: true },
@@ -495,10 +501,11 @@
       return Promise.resolve();
     }
     if (!state.updated) setStatus('Loading…');
-    var monday = mondayOf(new Date());
+    var monday = mondayOf(new Date()), waterSeen = waterVersion;
+    flushWater();
     return api('dashboard', {
       from: startOfDay(new Date()).toISOString(), days: settings.calendarDays,
-      mealsFrom: ymd(monday), mealDays: 14
+      mealsFrom: ymd(monday), mealDays: 14, waterDate: ymd(new Date())
     })
       .then(function (j) {
         state.updated = new Date();
@@ -507,10 +514,11 @@
         if (j.meals) mergeMeals(j.meals);
         if (j.groceries) state.groceries = j.groceries;
         if (j.calendars) state.calendars = j.calendars;
+        if (j.water && waterSeen === waterVersion) state.water = j.water; // else a newer answer already arrived
         setMusicFromSheet(j.music);
         purgeOldDoneTasks(); // completed > 24 h ago → deleted
         lsSet(LS.cache, {
-          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries, music: state.music,
+          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries, music: state.music, water: state.water,
           at: Date.now(), api: settings.apiUrl
         });
         renderAll();
@@ -534,6 +542,7 @@
       state.events = c.events || [];
       state.tasks = c.tasks || [];
       state.groceries = c.groceries || [];
+      state.water = c.water || [];
       if (Array.isArray(c.music)) state.music = c.music;
       mergeMeals(c.meals);
       state.updated = new Date(c.at);
@@ -740,7 +749,8 @@
       cards.push(card(n.label === 'Today' ? 'Next meals' : 'Tomorrow', n.slots.filter(function (s) { return day[s]; })
         .map(function (s) { return { t: SLOT_NAME[s].replace('Evening snack', 'Snack'), x: day[s] }; })));
     }
-    // Events, to-do and meals stack down the left; the month calendar sits on its own at the right.
+    if (pi.water !== false) cards.push('<div class="pi-card"><div class="pi-head">Water</div>' + waterMeter() + '</div>');
+    // Events, to-do, meals and water stack down the left; the month calendar sits on its own at the right.
     var left = cards.join('');
     var html = (left ? '<div class="pi-left">' + left + '</div>' : '') + (pi.calendar ? miniMonth() : '');
     if (box.innerHTML !== html) box.innerHTML = html;
@@ -1636,6 +1646,165 @@
     }, 0);
   });
 
+  // ------------------------------------------------------------------ water
+  // Every drink is first written to a queue on this device, then sent to the sheet, so a tap on an
+  // NFC tag is never lost to a bad connection. Each has its own id, so sending twice counts once.
+  // Without a backend the queue simply stays here (and is sent if one is connected later).
+  var waterVersion = 0, waterSending = false, waterError = '', waterNote = '';
+
+  function waterQueue() { return lsGet(LS.waterQueue, []); } // re-read each time: a tag opens a second tab
+  function waterToday() {
+    var today = ymd(new Date()), list = state.water.slice();
+    waterQueue().forEach(function (q) {
+      list = list.filter(function (w) { return w.id !== q.id; });
+      if (q.op === 'add') list.push(q);
+    });
+    return list.filter(function (w) { return w.date === today; });
+  }
+  function waterTotal() { return waterToday().reduce(function (n, w) { return n + (+w.ml || 0); }, 0); }
+  function waterGoal() { return clamp(+settings.waterGoalMl || 2500, 250, 10000); }
+  function waterGlass() { return clamp(+settings.waterGlassMl || 250, 10, 2000); }
+  function litres(ml) { return String(Math.round(ml / 10) / 100); }
+
+  function waterMeter() {
+    var total = waterTotal(), goal = waterGoal(), pct = Math.min(100, Math.round(total / goal * 100));
+    return '<div class="water-now"><b>' + litres(total) + '</b> of ' + litres(goal) + ' L</div>' +
+      '<div class="water-bar"><i style="width:' + pct + '%"></i></div>';
+  }
+
+  function renderWater() {
+    var n = waterToday().length, left = waterGoal() - waterTotal();
+    $('waterSub').textContent = left <= 0 ? 'Goal reached' : litres(left) + ' L to go';
+    rerender($('waterBody'), waterMeter() +
+      '<div class="water-actions"><button class="add-btn focusable" data-action="water-add" data-key="w:add">' + icon('plus') + waterGlass() + ' ml</button>' +
+      (n ? '<button class="add-btn focusable" data-action="water-undo" data-key="w:undo">' + icon('undo') + 'Undo last</button>' : '') + '</div>');
+    var tap = $('waterTap');
+    if (tap) tap.innerHTML = waterTapHtml();
+    renderPhotoInfo();
+  }
+
+  function queueWater(op) {
+    if (mode() === 'demo') {
+      state.water = state.water.filter(function (w) { return w.id !== op.id; });
+      if (op.op === 'add') state.water.push(op);
+    } else {
+      var q = waterQueue();
+      if (mode() === 'local') { // nothing empties the queue here, so keep only the last week
+        var oldest = ymd(addDays(new Date(), -7));
+        q = q.filter(function (x) { return x.date >= oldest; });
+      }
+      q.push(op);
+      lsSet(LS.waterQueue, q);
+    }
+    renderWater();
+    flushWater();
+  }
+
+  function addWater(ml) {
+    var d = new Date();
+    queueWater({ op: 'add', id: d.getTime().toString(36) + Math.random().toString(36).slice(2, 7), date: ymd(d), time: hm(d), ml: ml });
+  }
+
+  function undoWater() {
+    var list = waterToday().sort(function (a, b) { return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; }), last = list[list.length - 1];
+    if (!last) return;
+    waterNote = 'Removed ' + last.ml + ' ml';
+    queueWater({ op: 'delete', id: last.id, date: last.date });
+    if (modal.hidden) toast(waterNote);
+  }
+
+  // Send the queue to the sheet, oldest first. What fails stays queued and goes with the next refresh.
+  function flushWater() {
+    if (mode() !== 'google' || waterSending) return;
+    var q = waterQueue()[0];
+    if (!q) return;
+    waterSending = true;
+    api('water.' + q.op, { id: q.id, date: q.date, time: q.time, ml: q.ml, today: ymd(new Date()) })
+      .then(function (j) {
+        waterVersion++;
+        state.water = j.water || [];
+        lsSet(LS.waterQueue, waterQueue().filter(function (x) { return x.id !== q.id || x.op !== q.op; }));
+        waterSending = false; waterError = '';
+        renderWater();
+        flushWater();
+      })
+      .catch(function (err) {
+        waterSending = false;
+        var msg = err.message === 'Unknown action' ? 'update Code.gs in Apps Script to save water' : err.message;
+        if (msg !== waterError) { waterError = msg; toast('Water not sent yet — ' + msg, 6000); }
+        renderWater();
+      });
+  }
+
+  // ---- NFC tags -----------------------------------------------------------------
+  // A tag holds nothing but this page's address with ?water=250. The phone that taps it opens the
+  // page, which logs the drink with the settings already saved on that phone (no key on the tag).
+  function waterLink(ml) { return location.origin + location.pathname + '?water=' + ml; }
+
+  function waterTapHtml() {
+    var m = mode(), status = m === 'local' ? 'Saved on this phone only. Open your ManiBoard setup link once on this phone and it will reach the board.'
+      : m === 'demo' ? 'Demo mode' : !waterQueue().length ? 'Saved' : waterError ? 'Not sent yet — ' + waterError + '. It will be tried again.' : 'Saving…';
+    return '<h3>' + esc(waterNote) + '</h3>' + waterMeter() + '<p class="lead">' + esc(status) + '</p>' +
+      '<div class="btn-row">' + (waterToday().length ? '<button type="button" class="btn focusable" data-action="water-undo">' + icon('undo') + 'Undo last</button>' : '') +
+      '<button type="button" class="btn primary focusable" data-action="close" data-autofocus>Done</button></div>';
+  }
+
+  function logWaterFromTag() {
+    var m = /[?&]water=(\d+)/.exec(location.search);
+    if (!m) return;
+    // Take it out of the address first, so reloading the page can't log it again.
+    var rest = location.search.slice(1).split('&').filter(function (kv) { return !/^water=/.test(kv); }).join('&');
+    try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); } catch (e) { return; }
+    var ml = clamp(+m[1], 10, 2000), last = lsGet(LS.waterTap, 0), now = Date.now();
+    if (now - last >= 0 && now - last < 8000) { // phone held on the tag: some read it twice
+      waterNote = 'Already counted';
+    } else {
+      lsSet(LS.waterTap, now);
+      waterNote = 'Added ' + ml + ' ml';
+      addWater(ml);
+    }
+    openModal('<div id="waterTap">' + waterTapHtml() + '</div>');
+  }
+
+  function openNfcSetup() {
+    var glass = waterGlass(), sizes = [150, 200, 250, 500, 750, 1000];
+    if (sizes.indexOf(glass) < 0) sizes.unshift(glass);
+    openModal('<h3>Set up an NFC tag</h3>' +
+      '<p class="lead">Tapping the tag with a phone logs this much water.</p>' +
+      '<div class="field"><span>Amount</span>' + seg('tagMl', sizes.map(function (v) { return [String(v), v + ' ml']; }), String(glass)) + '</div>' +
+      '<div class="field"><span>Link for the tag</span><div class="tag-link" id="tagLink">' + esc(waterLink(glass)) + '</div>' +
+      '<div class="hint">' + ('NDEFReader' in window ? 'Press Write tag, then hold the tag to the back of the phone.'
+        : 'This browser can’t write tags. Copy the link and write it as a URL with a free app such as NFC Tools, or open this page in Chrome on Android.') + '</div></div>' +
+      '<div class="btn-row"><button type="button" class="btn focusable" data-action="close">Close</button>' +
+      '<button type="button" class="btn focusable" data-action="tag-copy">Copy link</button>' +
+      ('NDEFReader' in window ? '<button type="button" class="btn primary focusable" data-action="tag-write">Write tag</button>' : '') + '</div>');
+  }
+
+  function copyTagLink() {
+    var text = $('tagLink').textContent;
+    var failed = function () { toast('Couldn’t copy — press and hold the link instead', 5000); };
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(text).then(function () { toast('Link copied'); }, failed);
+  }
+
+  function writeTag(btn) {
+    var url = $('tagLink').textContent;
+    btn.disabled = true; btn.textContent = 'Hold the tag to the phone…';
+    var done = function (msg) {
+      toast(msg, 6000);
+      if (document.contains(btn)) { btn.disabled = false; btn.textContent = 'Write tag'; }
+    };
+    var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 30000);
+    new window.NDEFReader().write({ records: [{ recordType: 'url', data: url }] }, { signal: ctrl.signal }).then(function () {
+      clearTimeout(timer);
+      done('Tag ready. Take it away, then tap it to try');
+    }, function (e) {
+      clearTimeout(timer);
+      done(e.name === 'AbortError' ? 'No tag found — try again' : e.name === 'NotAllowedError' ? 'Allow NFC for this site in Chrome, then try again'
+        : e.name === 'NotSupportedError' ? 'This phone has no NFC' : e.name === 'NotReadableError' ? 'Turn on NFC in the phone’s settings' : 'Couldn’t write the tag — ' + e.message);
+    });
+  }
+
   // ------------------------------------------------------------------ month calendar
   function monthStart() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth() + ui.monthOffset, 1); }
   function monthKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
@@ -1747,13 +1916,17 @@
       '<label class="field"><span>Seconds per photo</span><input class="input" name="slideSeconds" inputmode="numeric" value="' + esc(settings.slideSeconds) + '"></label>' +
       '<div class="field"><span>Clock</span>' + seg('use24h', [['0', '12-hour'], ['1', '24-hour']], settings.use24h ? '1' : '0') + '</div>' +
       '<div class="field"><span>Temperature</span>' + seg('tempUnit', [['celsius', '°C'], ['fahrenheit', '°F']], settings.tempUnit === 'fahrenheit' ? 'fahrenheit' : 'celsius') + '</div>' +
+      '<div class="field"><span>Water goal</span>' + seg('waterGoalMl', withCurrent([1500, 2000, 2500, 3000, 3500], waterGoal(), function (v) { return litres(v) + ' L'; }), String(waterGoal())) + '</div>' +
+      '<div class="field"><span>Water per press</span>' + seg('waterGlassMl', withCurrent([150, 200, 250, 500], waterGlass(), function (v) { return v + ' ml'; }), String(waterGlass())) + '</div>' +
       '<div class="field"><span>Photo zoom</span>' + seg('kenBurns', [['1', 'On'], ['0', 'Off']], settings.kenBurns === false ? '0' : '1') + '</div>' +
       '<div class="field"><span>Photo fit</span>' + seg('photoFit', [['fit', 'Whole photo'], ['fill', 'Fill screen']], settings.photoFit === 'fill' ? 'fill' : 'fit') + '</div>' +
       '</div>' +
       '<div class="hint field-hint">Whole photo shows every picture uncropped and unzoomed, with a soft blurred edge filling any gap. Photo zoom only applies to Fill screen.</div>' +
       '<div class="field"><span>Show in photo mode</span><div class="seg">' +
-        piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('calendar', 'Calendar') + piToggle('weather', 'Weather') + '</div>' +
-      '<div class="hint">Small see-through cards on the photo: events, to-do and meals top-left, the month calendar top-right, weather bottom-left. OK turns each one on or off.</div></div>' +
+        piToggle('events', 'Events') + piToggle('todos', 'To-do') + piToggle('meals', 'Next meals') + piToggle('water', 'Water') + piToggle('calendar', 'Calendar') + piToggle('weather', 'Weather') + '</div>' +
+      '<div class="hint">Small see-through cards on the photo: events, to-do, meals and water top-left, the month calendar top-right, weather bottom-left. OK turns each one on or off.</div></div>' +
+      '<div class="field"><span>Water NFC tag</span><div class="seg"><button type="button" class="btn focusable" data-action="nfc-setup">' + icon('drop') + 'Set up a tag</button></div>' +
+      '<div class="hint">Do this on your phone. Tapping the tag then logs a drink, and it shows here within about 3 minutes.</div></div>' +
       '<div class="field"><span>Screen</span>' + seg('orientation',
         [['landscape', 'Landscape'], ['portrait-cw', 'Portrait ↻'], ['portrait-ccw', 'Portrait ↺']],
         settings.orientation === 'portrait-cw' || settings.orientation === 'portrait-ccw' ? settings.orientation : 'landscape') +
@@ -1788,9 +1961,15 @@
 
   // On/off buttons (any mix) for what photo mode shows along the top.
   function piToggle(key, label) {
-    var on = !!(settings.photoInfo || {})[key];
+    var val = (settings.photoInfo || {})[key], on = key === 'water' ? val !== false : !!val; // water shows unless turned off
     return '<button type="button" class="btn focusable" data-action="pi-toggle" data-key="' + key + '" aria-pressed="' + on + '">' +
       icon(on ? 'check' : 'plus') + label + '</button>';
+  }
+
+  // Setting choices, plus the current value if it's a custom one from config.js.
+  function withCurrent(values, cur, label) {
+    if (values.indexOf(cur) < 0) values = values.concat(cur);
+    return values.map(function (v) { return [String(v), label(v)]; });
   }
 
   function autoPhotoOptions() {
@@ -1811,6 +1990,8 @@
       weatherCity: val('weatherCity'),
       slideSeconds: clamp(parseInt(val('slideSeconds'), 10) || 30, 5, 3600),
       use24h: segValue('use24h', f) === '1',
+      waterGoalMl: +segValue('waterGoalMl', f) || 2500,
+      waterGlassMl: +segValue('waterGlassMl', f) || 250,
       tempUnit: segValue('tempUnit', f) || 'celsius',
       kenBurns: segValue('kenBurns', f) !== '0',
       orientation: segValue('orientation', f) || 'landscape',
@@ -1838,7 +2019,7 @@
     if (apiChanged) {
       state.events = []; state.tasks = []; state.updated = null; state.errShown = false;
       state.meals = {}; state.mealDates = {}; state.monthCache = {};
-      state.groceries = []; state.music = null;
+      state.groceries = []; state.water = []; state.music = null;
       if (mode() === 'local') { mergeMeals(objToMealList(lsGet(LS.meals, {}))); state.groceries = lsGet(LS.groceries, []); }
       loadDashboard();
       loadPhotos(true);
@@ -2117,6 +2298,12 @@
       case 'add-grocery': openAddGrocery(); break;
       case 'submit-grocery': submitGrocery(); break;
       case 'clear-groceries': clearTickedGroceries(); break;
+      // water
+      case 'water-add': addWater(waterGlass()); break;
+      case 'water-undo': undoWater(); break;
+      case 'nfc-setup': openNfcSetup(); break;
+      case 'tag-copy': copyTagLink(); break;
+      case 'tag-write': writeTag(el); break;
       case 'seg': {
         var sibs = el.parentNode.querySelectorAll('[data-action="seg"]');
         for (var i = 0; i < sibs.length; i++) sibs[i].setAttribute('aria-pressed', String(sibs[i] === el));
@@ -2124,6 +2311,7 @@
           saveSettings();
           if (el.closest('[data-group][tabindex]')) Nav.leaveGroup();
         }
+        if (el.getAttribute('data-name') === 'tagMl') $('tagLink').textContent = waterLink(el.getAttribute('data-val'));
         if (el.getAttribute('data-name') === 'allday') { // all-day events have no times
           var tf = sheet.querySelectorAll('.ev-time-field');
           for (var k = 0; k < tf.length; k++) tf[k].hidden = el.getAttribute('data-val') === '1';
@@ -2272,6 +2460,11 @@
         { id: 't5', title: 'Water the plants', done: true, completed: new Date().toISOString(), position: '5' }
       ],
       meals: demoMeals(mondayOf(now)),
+      water: [
+        { id: 'w1', date: ymd(now), time: '00:01', ml: 500 },
+        { id: 'w2', date: ymd(now), time: '00:02', ml: 250 },
+        { id: 'w3', date: ymd(now), time: '00:03', ml: 500 }
+      ],
       groceries: [
         { id: 'g1', item: 'Milk 2L', done: false },
         { id: 'g2', item: 'Eggs (12)', done: false },
@@ -2311,6 +2504,7 @@
   setInterval(tick, 1000);
   renderTodos(true);
   renderGroceries();
+  logWaterFromTag();
   if (mode() === 'google') setPhotos(lsGet(LS.photos, []));
   loadDashboard();
   loadPhotos(false);
