@@ -803,6 +803,15 @@ body.on-radio .scrim { background: rgba(0, 0, 0, 0.55); }
 .radio-panel { flex: 1; min-width: 0; }
 .radio-now { padding: 0.4rem 1.8rem 1.4rem; flex: none; }
 .radio-now .btn[aria-pressed="true"] .ic { fill: currentColor; }
+.radio-now .music-title { margin-bottom: 0.2rem; }
+.radio-song { /* always one line high, so the buttons don't jump when a title arrives */
+  min-height: 1.3em; margin-bottom: 1.2rem; font-size: 1.4rem; line-height: 1.3; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rsong { /* on the card: up to two lines */
+  margin-top: 0.2rem; font-size: 1.05rem; line-height: 1.3; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .radio-empty { margin: 0.4rem 0.8rem 0.8rem; font-size: 1.2rem; color: var(--muted); }
 .radio-lang { margin: 1rem 0.8rem 0.2rem; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
 .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; padding: 0.6rem 0.8rem 1rem; }
@@ -816,6 +825,7 @@ body.on-radio .scrim { background: rgba(0, 0, 0, 0.55); }
 .rnote { display: block; margin-top: 0.2rem; font-size: 1.05rem; color: var(--muted); }
 .rtile.playing { background: rgba(245, 185, 74, 0.16); }
 .rtile.playing .mname { color: var(--accent); }
+.mobile .page-radio { flex-direction: column; } /* or a long song title widens the page */
 .mobile .radio-panel { flex: none; width: auto; }
 .mobile .radio-now { padding: 0.4rem 1.2rem 1rem; }
 .mobile .radio-grid { grid-template-columns: minmax(0, 1fr); }

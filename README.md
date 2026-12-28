@@ -13,7 +13,7 @@ Pressing ▼ from inside a window always lands on that window's own tab, and **B
 2. **Month**: a full month calendar. Press OK on a day to see all its events.
 3. **Meals**: a Monday–Sunday meal planner with the **grocery list** beside it.
 4. **Music**: tiles for your favourite YouTube sounds (rain, waterfalls, relaxing music). Press OK on a tile and it plays right there, inside the dashboard. The video is kept small, like album art, beside the title and buttons. It keeps playing in the other windows and in photo mode. OK on the playing tile, or the remote's play/pause key, pauses it.
-5. **Radio**: Hindi, Hindi devotional and Sindhi internet stations. OK on a station plays it, OK again stops it, and it keeps playing in the other windows and in photo mode. While a station is on, **Favourite** adds it to the Favourites row at the top (saved on that device). The list is in `js/stations.js`.
+5. **Radio**: Hindi, Hindi devotional and Sindhi internet stations. OK on a station plays it, OK again stops it, and it keeps playing in the other windows and in photo mode. While a station is on, **Favourite** adds it to the Favourites row at the top (saved on that device). The playing station's card shows the current song, if the station shares it. The list is in `js/stations.js`.
 6. **Settings**: every choice saves the moment you pick it, so there's no Save button.
 
 The meal plan and grocery list live in a **Google Sheet you share with your family**. Anyone can edit it from the Google Sheets app on their phone, or from the TV, and it syncs both ways.
