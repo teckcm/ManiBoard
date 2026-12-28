@@ -93,7 +93,7 @@ You need Spotify Premium. Do this once; Spotify asks you to sign in again every 
 3. Press **Connect the TV** and sign in to Spotify.
 4. On the TV, open the **Spotify** window. It connects by itself in a few seconds.
 
-To play inside the dashboard, turn on Fully Kiosk → *Advanced Web Settings* → **Enable DRM protected content**. If your TV box still can't, open the TV's own Spotify app once, come back to ManiBoard, and choose it under **Plays on**.
+To play inside the dashboard, turn on Fully Kiosk → *Advanced Web Settings* → **Enable DRM protected content**. If your TV box still can't, open the TV's own Spotify app once, come back to ManiBoard, and choose it under **Plays on**. So you don't have to open it again after switching the box off, set Fully Kiosk's **Application to Run On Start in Background** to Spotify. With Fully PLUS and *Enable JavaScript Interface* on, ManiBoard also starts Spotify itself whenever it isn't running.
 
 ### Water tracking with an NFC tag
 Stick a tag on your bottle or by the water filter; tapping it with a phone logs a drink. Any NDEF tag works (NTAG213 stickers are cheap).
