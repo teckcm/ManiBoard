@@ -118,7 +118,10 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 - Replaced the YouTube tab, whose embedded player showed ads. Needs Premium. Web API for lists and control, Web Playback SDK for sound in the page.
 - The SDK needs Widevine DRM. In Fully that is "Enable DRM protected content (experimental)", and developers report Android WebViews
   failing with "No supported keysystem". The fallback is "Plays on": control the TV's own Spotify app (or any Connect device) through the Web API.
-  Neither has been confirmed on the owner's TV.
+  The owner confirmed the TV's Spotify app keeps playing after Home; nothing else is confirmed on the TV yet.
+- The owner switches the Mi Box off every night and wants **no daily steps**. So the page's player reconnects by itself (`spReconnect`), and
+  if the chosen TV app isn't running, Fully starts it and returns (`spStartTvApp`, needs the PLUS JavaScript Interface). Without PLUS, Fully's
+  "Application to Run On Start in Background" setting does the same after a full restart.
 - Sign-in is on the phone (the remote can't type into Spotify's login page). The phone leaves the login with `spotify.put`, the TV collects
   it once with `spotify.take`. A refresh token lasts 180 days, and each refresh may replace it, so never share one between two devices.
 - The client ID and tokens live only in localStorage. Never commit them.

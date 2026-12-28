@@ -1402,7 +1402,7 @@
     access: '', exp: 0, refreshing: null,
     lists: null, listsAt: 0, listsError: '',
     now: null,        // { playing, uri, title, artist, art, ctx, deviceId, deviceName, shuffle }
-    player: null, hereId: '', hereError: '', loading: false,
+    player: null, hereId: '', hereError: '', loading: false, connectAt: 0,
     startedKey: '',   // tile started from this page: Liked Songs has no address of its own to recognise it by
     quietUntil: 0,    // just paused for the radio: ignore late "still playing" news
     busy: false, takeSince: 0
@@ -1585,8 +1585,17 @@
         ctx: s.context && s.context.uri, deviceId: sp.hereId, deviceName: 'here', shuffle: s.shuffle
       });
     });
+    sp.connectAt = Date.now();
     p.connect();
   }
+
+  // After a night's sleep, or a start before the Wi-Fi was up, the player has dropped its connection.
+  function spReconnect() {
+    if (!sp.player || sp.hereId || sp.hereError || Date.now() - sp.connectAt < 5000) return;
+    sp.connectAt = Date.now();
+    sp.player.connect();
+  }
+  setInterval(function () { if (!document.hidden && navigator.onLine !== false) spReconnect(); }, 60e3);
 
   // ---- What is playing
   function spArtists(t) { return ((t && t.artists) || []).map(function (a) { return a.name; }).join(', '); }
@@ -1694,11 +1703,36 @@
     if (!c) {
       return spHereReady(Date.now() + 10e3);
     }
+    return spFindDevice(c).then(function (id) {
+      if (id) return id;
+      // After a night switched off, the TV's Spotify app isn't running. Fully Kiosk can start it, then come back here.
+      if (!spStartTvApp(c)) throw new Error('Spotify isn’t running on ' + c.name + '. Open the Spotify app there, then try again');
+      toast('Starting Spotify on the TV…', 25000);
+      return spWaitDevice(c, Date.now() + 25e3);
+    });
+  }
+  function spFindDevice(c) {
     return spApi('GET', '/me/player/devices').then(function (j) { // ids can change, so fall back to the name
       var l = j.devices || [], d = l.filter(function (x) { return x.id === c.id; })[0] || l.filter(function (x) { return x.name === c.name; })[0];
-      if (!d) throw new Error('Open the Spotify app on ' + c.name + ' first, then try again');
-      return d.id;
+      return d ? d.id : '';
     });
+  }
+  function spWaitDevice(c, until) {
+    return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return spFindDevice(c); }).then(function (id) {
+      if (id) return id;
+      if (Date.now() > until) throw new Error('Spotify didn’t start on ' + c.name + '. Try once more');
+      return spWaitDevice(c, until);
+    });
+  }
+  // Needs Fully Kiosk's JavaScript Interface (PLUS). False when it isn't there or the device isn't this TV.
+  function spStartTvApp(c) {
+    if (/^(speaker|smartphone|computer|tablet|automobile)$/i.test(c.type || '')) return false;
+    try {
+      if (!window.fully || !window.fully.startApplication || !window.fully.bringToForeground) return false;
+      window.fully.startApplication('com.spotify.tv.android');
+      window.fully.bringToForeground(5000); // ms
+      return true;
+    } catch (e) { return false; }
   }
   function spHereReady(until) { // the player needs a few seconds after the page opens
     if (sp.hereId) return Promise.resolve(sp.hereId);
@@ -1708,6 +1742,7 @@
     }
     if (Date.now() > until) return Promise.reject(new Error('Spotify isn’t ready yet. Try again in a few seconds'));
     spLoadPlayer();
+    spReconnect();
     return new Promise(function (ok) { setTimeout(ok, 300); }).then(function () { return spHereReady(until); });
   }
   function spFail(e) { toast(e.status === 403 ? 'Spotify didn’t allow that: ' + e.message : e.message, 6000); }
@@ -1785,12 +1820,12 @@
 
   function openSpotifyDevices() {
     var html = function (list) {
-      var c = spChosen(), row = function (id, name, on) {
-        return '<button type="button" class="btn focusable" data-action="sp-device" data-id="' + esc(id) + '" data-name="' + esc(name) + '" aria-pressed="' + on + '">' + (on ? icon('check') : '') + esc(name) + '</button>';
+      var c = spChosen(), row = function (id, name, on, type) {
+        return '<button type="button" class="btn focusable" data-action="sp-device" data-id="' + esc(id) + '" data-name="' + esc(name) + '" data-type="' + esc(type || '') + '" aria-pressed="' + on + '">' + (on ? icon('check') : '') + esc(name) + '</button>';
       };
       return '<h3>Play Spotify on</h3><div class="sp-devices">' +
         (sp.hereError ? '' : row('', MOBILE ? 'This phone' : 'This screen (ManiBoard)', !c)) +
-        (list || []).filter(function (d) { return d.id && d.id !== sp.hereId && !d.is_restricted; }).map(function (d) { return row(d.id, d.name, !!c && (c.id === d.id || c.name === d.name)); }).join('') + '</div>' +
+        (list || []).filter(function (d) { return d.id && d.id !== sp.hereId && !d.is_restricted; }).map(function (d) { return row(d.id, d.name, !!c && (c.id === d.id || c.name === d.name), d.type); }).join('') + '</div>' +
         '<p class="lead">' + (list ? 'Is the TV’s own Spotify app missing? Open it once, come back here and look again.' : 'Looking for devices…') + '</p>' +
         '<div class="btn-row"><button type="button" class="btn danger focusable" data-action="sp-disconnect">Disconnect Spotify</button>' +
         '<button type="button" class="btn focusable" data-action="close">Close</button></div>';
@@ -1800,8 +1835,8 @@
     var stillOpen = function () { return !modal.hidden && sheet.querySelector('.sp-devices'); };
     spApi('GET', '/me/player/devices').then(function (j) { if (stillOpen()) openModal(html(j.devices || [])); }, function (e) { if (stillOpen()) spFail(e); });
   }
-  function spPickDevice(id, name) {
-    if (id) lsSet(LS.spotifyDevice, { id: id, name: name }); else localStorage.removeItem(LS.spotifyDevice);
+  function spPickDevice(id, name, type) {
+    if (id) lsSet(LS.spotifyDevice, { id: id, name: name, type: type }); else localStorage.removeItem(LS.spotifyDevice);
     var n = sp.now, to = id || sp.hereId;
     closeModal();
     updateMusicNow();
@@ -2714,7 +2749,7 @@
       case 'music-next': musicSkip('next'); break;
       case 'music-shuffle': musicShuffle(); break;
       case 'music-where': openSpotifyDevices(); break;
-      case 'sp-device': spPickDevice(el.getAttribute('data-id'), el.getAttribute('data-name')); break;
+      case 'sp-device': spPickDevice(el.getAttribute('data-id'), el.getAttribute('data-name'), el.getAttribute('data-type')); break;
       case 'sp-setup': openSpotifySetup(); break;
       case 'sp-login': spStartLogin(el.getAttribute('data-for') === 'tv'); break;
       case 'sp-take': spTake(true); break;
