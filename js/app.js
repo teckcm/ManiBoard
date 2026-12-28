@@ -1175,7 +1175,7 @@
     if (name === 'meals') { renderMealsPage(); renderGroceries(); }
     if (name === 'settings') renderSettings();
     if (name === 'music') renderMusic();
-    if (name === 'radio') renderRadio();
+    if (name === 'radio') { renderRadio(); checkNowPlaying(); }
     // Fetch only once the highlight stops on a window, not for every tab passed on the way.
     clearTimeout(pageLoadTimer);
     pageLoadTimer = setTimeout(function () {
@@ -1670,7 +1670,8 @@
   function radioTile(s, section) { // a favourite is listed twice, so the section is part of its key
     var on = radio.cur === s && radioIsPlaying();
     return '<button class="rtile focusable' + (on ? ' playing' : '') + '" data-action="radio-play" data-id="' + esc(s.id) + '" data-key="ra:' + section + ':' + esc(s.id) + '">' +
-      icon(on ? 'stop' : 'radio') + '<span class="rtext"><span class="mname">' + esc(s.name) + '</span><span class="rnote">' + esc(s.note) + '</span></span></button>';
+      icon(on ? 'stop' : 'radio') + '<span class="rtext"><span class="mname">' + esc(s.name) + '</span>' +
+      (on && radioNp.song ? '<span class="rsong">♪ ' + esc(radioNp.song) + '</span>' : '<span class="rnote">' + esc(s.note) + '</span>') + '</span></button>';
   }
   function radioSection(title, list, empty) {
     return '<h3 class="radio-lang">' + title + '</h3>' + (list.length
@@ -1686,6 +1687,7 @@
     rerender($('radioList'), html);
     var busy = radioIsPlaying(), tg = $('radioToggle');
     $('radioTitle').textContent = radio.cur ? radio.cur.name : 'Pick a station below';
+    $('radioSong').textContent = busy && radioNp.song ? '♪ ' + radioNp.song : '\u00a0';
     $('radioState').textContent = { playing: 'On air', connecting: 'Connecting…', failed: 'Not reachable', stopped: radio.cur ? 'Stopped' : 'Nothing playing' }[radio.state];
     tg.innerHTML = icon(busy ? 'stop' : 'play') + (busy ? 'Stop' : 'Play');
     tg.disabled = !radio.cur;
@@ -1697,7 +1699,103 @@
   function setRadioState(s) {
     if (radio.state === s) return;
     radio.state = s;
+    if (s === 'playing') startNowPlaying(); else stopNowPlaying();
     if (ui.page === 'radio') renderRadio();
+  }
+
+  // ---- What's playing. The Audio object can't read song titles, so they are asked for separately, in the
+  // way each radio host offers. A host not listed here (Lyca, DesiZone, Mahakatha) gives a web page no title.
+  var NP_EVERY = 20e3, ICY_GAP = 16000; // ICY_GAP: bytes of sound before each title on uber.radio and Airtime
+  var radioNp = { song: '', run: 0, timer: null, feed: null, ask: null };
+
+  function nowPlayingSource(url) { // → { feed: address } to listen to, or { ask: function returning a promise of a title }
+    var m;
+    if ((m = /^https:\/\/stream\.zeno\.fm\/(\w+)/.exec(url))) return { feed: 'https://api.zeno.fm/mounts/metadata/subscribe/' + m[1] };
+    if ((m = /^(https:\/\/[^/]+)\/listen\/(\w+)\//.exec(url))) return { ask: function () { // AzuraCast
+      return fetchJson(m[1] + '/api/nowplaying/' + m[2], 10000).then(function (j) { return j.now_playing.song.text; });
+    } };
+    if ((m = /^(https:\/\/[^/]+)\/proxy\/(\w+)/.exec(url))) return { ask: function () { // Centova Cast
+      return fetchJson(m[1] + '/rpc/' + m[2] + '/streaminfo.get', 10000).then(function (j) {
+        var t = j.data[0].track;
+        return [t.artist, t.title].filter(Boolean).join(' - ');
+      });
+    } };
+    if ((m = /\/livestream-redirect\/(\w+)\.aac/.exec(url))) return { ask: function () { // Triton (Radio Mirchi)
+      return fetch('https://np.tritondigital.com/public/nowplaying?mountName=' + m[1] + '&numberToFetch=1&eventType=track', { cache: 'no-store' })
+        .then(function (r) { return r.text(); })
+        .then(function (x) {
+          var doc = new DOMParser().parseFromString(x, 'text/xml');
+          return ['track_artist_name', 'cue_title'].map(function (n) {
+            var el = doc.querySelector('property[name="' + n + '"]');
+            return el ? el.textContent.trim() : '';
+          }).filter(Boolean).join(' - ');
+        });
+    } };
+    if (/^https:\/\/(drive\.uber\.radio|\w+\.out\.airtime\.pro)\//.test(url)) return { ask: function () { return readIcyTitle(url); } };
+    return null;
+  }
+  // Opens the stream a second time, reads as far as the first title inside it, and hangs up.
+  function readIcyTitle(url) {
+    var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 10000);
+    function done() { clearTimeout(timer); ctrl.abort(); }
+    return fetch(url, { headers: { 'Icy-MetaData': '1' }, signal: ctrl.signal, cache: 'no-store' }).then(function (r) {
+      var reader = r.body.getReader(), skip = ICY_GAP, meta = [], need = -1;
+      function next() {
+        return reader.read().then(function (c) {
+          if (c.done) return '';
+          for (var i = 0; i < c.value.length; i++) {
+            if (skip) { var jump = Math.min(skip, c.value.length - i); skip -= jump; i += jump - 1; }
+            else if (need < 0) need = c.value[i] * 16;
+            else meta.push(c.value[i]);
+            if (need >= 0 && meta.length >= need) {
+              var t = /StreamTitle='([\s\S]*?)';/.exec(new TextDecoder().decode(new Uint8Array(meta)));
+              return t ? t[1] : '';
+            }
+          }
+          return next();
+        });
+      }
+      return next();
+    }).then(function (t) { done(); return t; }, function (e) { done(); throw e; });
+  }
+  function cleanSong(t) { // titles are often file names
+    t = String(t || '').replace(/\.(mp3|m4a|wav)\s*$/i, '').replace(/_+/g, ' ')
+      .replace(/^[\s-]*BW\s*-?\s*OFF\w+\s*-?\s*/i, '')     // Bhakti World: " - BW-OFFICIAL- …"
+      .replace(/^\s*unknown\s+-\s+/i, '').replace(/\s*\[\w{4}\]\s*$/, '')
+      .replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '');
+    return /[a-z0-9\u0080-\uffff]/i.test(t) && !/^(none|unknown)$/i.test(t) ? t : '';
+  }
+  function setSong(run, title) {
+    if (run !== radioNp.run) return; // an answer for a station that was left meanwhile
+    var t = cleanSong(title);
+    if (t === radioNp.song) return;
+    radioNp.song = t;
+    if (ui.page === 'radio') renderRadio();
+  }
+  function stopNowPlaying() {
+    radioNp.run++; radioNp.song = ''; radioNp.ask = null;
+    clearInterval(radioNp.timer);
+    if (radioNp.feed) { radioNp.feed.close(); radioNp.feed = null; }
+  }
+  function startNowPlaying() {
+    stopNowPlaying();
+    var src = nowPlayingSource(radio.cur.url), run = radioNp.run;
+    if (!src) return;
+    if (src.feed) {
+      radioNp.feed = new EventSource(src.feed); // reconnects by itself
+      radioNp.feed.onmessage = function (e) {
+        try { setSong(run, JSON.parse(e.data).streamTitle); } catch (x) { /* not a title */ }
+      };
+      return;
+    }
+    radioNp.ask = src.ask;
+    radioNp.timer = setInterval(checkNowPlaying, NP_EVERY);
+    checkNowPlaying();
+  }
+  function checkNowPlaying() { // only while the title can be seen
+    if (!radioNp.ask || ui.page !== 'radio' || body.classList.contains('photo-mode')) return;
+    var run = radioNp.run;
+    radioNp.ask().then(function (t) { setSong(run, t); }, function () { /* keep the last title, try again next time */ });
   }
 
   // One Audio object for everything: once a press on the remote has started it, the browser also lets it
@@ -1749,12 +1847,13 @@
 
   function radioStart(s) {
     if (music.cur) musicStop();
+    stopNowPlaying();
     radio.cur = s; radio.tries = 0; radio.state = 'connecting';
     connectRadio();
     if (ui.page === 'radio') renderRadio();
   }
   function radioStop() { dropRadioAudio(); setRadioState('stopped'); }
-  function radioClear() { dropRadioAudio(); radio.cur = null; radio.state = 'stopped'; }
+  function radioClear() { dropRadioAudio(); stopNowPlaying(); radio.cur = null; radio.state = 'stopped'; }
   function radioToggle() {
     if (!radio.cur) return;
     if (radioIsPlaying()) radioStop(); else radioStart(radio.cur);
