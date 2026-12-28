@@ -141,6 +141,9 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
   which breaks reconnecting after a drop. Four tries, then "Not reachable".
 - Music and Radio never play together: starting one stops the other. Both block the self-update and 4 am reloads.
 - Favourites are station ids in localStorage (`mb.radioFavs`), per device. Never change a used id.
+- The playing station's card and the header show the current song (`nowPlayingSource()` in app.js). Zeno has a live feed;
+  AzuraCast, Centova and Triton have an address to ask; uber.radio and Airtime need a short second connection to the stream
+  (`readIcyTitle`). Lyca, DesiZone and Mahakatha give a web page no title. All but the Zeno feed are only asked while the Radio page shows.
 - TuneIn's own player is an iframe with no remote control, so its stations are played from their own streams.
 
 ## Backend (`apps-script/Code.gs`)
