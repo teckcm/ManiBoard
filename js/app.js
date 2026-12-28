@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ basics
   var LS = {
     settings: 'mb.settings', todos: 'mb.todos', cache: 'mb.cache', photos: 'mb.photos', geo: 'mb.geo', weather: 'mb.weather',
-    meals: 'mb.meals', groceries: 'mb.groceries', music: 'mb.music', musicTitles: 'mb.musicTitles',
+    meals: 'mb.meals', groceries: 'mb.groceries', spotify: 'mb.spotify', spotifyAuth: 'mb.spotifyAuth', spotifyDevice: 'mb.spotifyDevice',
     radioFavs: 'mb.radioFavs', waterQueue: 'mb.waterQueue', waterTap: 'mb.waterTap'
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
@@ -117,7 +117,10 @@
     play: '<path d="M7 4.5v15l12.5-7.5z"/>',
     pause: '<path d="M8 4.5v15M16 4.5v15"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
-    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    prev: '<path d="M19 4 9 12l10 8z"/><path d="M5 5v14"/>',
+    shuffle: '<path d="m18 14 4 4-4 4M18 2l4 4-4 4"/><path d="M2 18h2a6 6 0 0 0 5-2.7l4-6.6A6 6 0 0 1 18 6h4"/><path d="M2 6h2a6 6 0 0 1 4.6 2.2M22 18h-4a6 6 0 0 1-4.6-2.2"/>',
+    speaker: '<rect width="14" height="20" x="5" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/>',
+    heart: '<path d="M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>',
     drop: '<path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0Z"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
@@ -457,7 +460,6 @@
     mealDates: {},    // dates already fetched from the sheet
     groceries: [],    // [{ id, item, done }]
     water: [],        // today's drinks in the sheet [{ id, date, time, ml }]
-    music: null,      // [{ id, title, url }] from the sheet's Music tab (null = backend without music)
     monthCache: {},   // 'yyyy-mm' → { at, events }
     calendars: []     // calendars you can add events to [{ id, name, color, primary }]
   };
@@ -517,10 +519,9 @@
         if (j.groceries) state.groceries = j.groceries;
         if (j.calendars) state.calendars = j.calendars;
         if (j.water && waterSeen === waterVersion) state.water = j.water; // else a newer answer already arrived
-        setMusicFromSheet(j.music);
         purgeOldDoneTasks(); // completed > 24 h ago → deleted
         lsSet(LS.cache, {
-          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries, music: state.music, water: state.water,
+          events: state.events, tasks: state.tasks, meals: j.meals || [], groceries: state.groceries, water: state.water,
           at: Date.now(), api: settings.apiUrl
         });
         renderAll();
@@ -545,7 +546,6 @@
       state.tasks = c.tasks || [];
       state.groceries = c.groceries || [];
       state.water = c.water || [];
-      if (Array.isArray(c.music)) state.music = c.music;
       mergeMeals(c.meals);
       state.updated = new Date(c.at);
     }
@@ -1160,9 +1160,7 @@
     var pages = document.querySelectorAll('.page');
     for (var i = 0; i < pages.length; i++) {
       var off = pages[i].getAttribute('data-page') !== name;
-      // The Music page is only made invisible, never hidden, so its YouTube player keeps playing.
-      if (pages[i].getAttribute('data-page') === 'music') { pages[i].classList.toggle('page-off', off); pages[i].classList.toggle('nav-off', off); }
-      else pages[i].hidden = off;
+      pages[i].hidden = off;
     }
     var tabs = document.querySelectorAll('.tab');
     for (var j = 0; j < tabs.length; j++) {
@@ -1174,13 +1172,14 @@
     if (name === 'month') renderMonth();
     if (name === 'meals') { renderMealsPage(); renderGroceries(); }
     if (name === 'settings') renderSettings();
-    if (name === 'music') renderMusic();
+    if (name === 'music') { sp.takeSince = Date.now(); renderMusic(); }
     if (name === 'radio') renderRadio();
     // Fetch only once the highlight stops on a window, not for every tab passed on the way.
     clearTimeout(pageLoadTimer);
     pageLoadTimer = setTimeout(function () {
       if (ui.page === 'month') loadMonth();
       if (ui.page === 'meals') ensureWeekLoaded();
+      if (ui.page === 'music') { spLoadLists(); if (spConnected()) spBegin(); else if (!MOBILE) spTake(false); }
     }, 350);
   }
 
@@ -1387,262 +1386,433 @@
     syncGroceries('grocery.add', { item: item }, backup, 'Couldn’t add item');
   }
 
-  // ------------------------------------------------------------------ music (YouTube sounds)
-  // Tiles come from the Music tab of the shared sheet (paste YouTube links there on your phone),
-  // or — with an older Code.gs — from this TV's own list. OK on a tile plays it right here in
-  // YouTube's embedded player, so Fully Kiosk never leaves the page, and it keeps playing in
-  // the other windows and in photo mode. OK on the playing tile pauses / resumes it.
-  var music = { cur: null, p: null, player: null, apiLoading: false, state: -1 };
-  var musicTitles = lsGet(LS.musicTitles, {}); // link → name looked up on YouTube
-  var YT_PLAYING = 1, YT_PAUSED = 2, YT_ENDED = 0, YT_BUFFERING = 3;
+  // ------------------------------------------------------------------ music (Spotify)
+  // Needs Spotify Premium. Sound comes out of one of two places, picked with "Plays on":
+  //   • here: Spotify's Web Playback SDK inside this page. It needs DRM (Widevine) in the browser, so in
+  //     Fully Kiosk "Enable DRM protected content" has to be on, and some TV boxes can't do it at all;
+  //   • any other Spotify Connect device on the account, for example the TV's own Spotify app running
+  //     behind Fully Kiosk. This page is then only the remote control.
+  // Sign-in happens on a phone, because the TV remote can't type into Spotify's login page. The phone
+  // leaves the login with the Apps Script backend for up to an hour and the TV collects it (and deletes it).
+  // The login and the client ID are only ever kept in localStorage: the repo is public.
+  var SP_SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state ' +
+    'user-read-currently-playing playlist-read-private playlist-read-collaborative user-library-read';
+  var SP_TAKE_EVERY = 8e3, SP_TAKE_FOR = 20 * 60e3; // how often / how long the open Music window asks for a phone's login
+  var sp = {
+    access: '', exp: 0, refreshing: null,
+    lists: null, listsAt: 0, listsError: '',
+    now: null,        // { playing, uri, title, artist, art, ctx, deviceId, deviceName, shuffle }
+    player: null, hereId: '', hereError: '', loading: false,
+    startedKey: '',   // tile started from this page: Liked Songs has no address of its own to recognise it by
+    quietUntil: 0,    // just paused for the radio: ignore late "still playing" news
+    busy: false, takeSince: 0
+  };
 
-  // youtube.com/watch?v=…, youtu.be/…, /shorts/…, /live/…, /embed/…, music.youtube.com,
-  // a playlist link (list=…), or just the 11-character video ID.
-  function parseYouTube(url) {
-    var s = String(url || '').trim(), m, out = {};
-    if (/^[\w-]{11}$/.test(s)) return { v: s };
-    if (!/youtu/i.test(s)) return null;
-    if ((m = /[?&]v=([\w-]{11})/.exec(s))) out.v = m[1];
-    else if ((m = /(?:youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(s))) out.v = m[1];
-    if ((m = /[?&]list=([\w-]+)/.exec(s))) out.list = m[1];
-    return out.v || out.list ? out : null;
+  function spLogin() { return DEMO ? { client: 'demo', refresh: 'demo' } : lsGet(LS.spotify, {}); }
+  function spConnected() { return !!spLogin().refresh; }
+  function spSaveLogin(client, refresh) { lsSet(LS.spotify, { client: client, refresh: refresh }); }
+  function spRedirect() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+
+  // ---- Login (PKCE: no secret is needed in the page)
+  function spForm(params) {
+    return fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams(params) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (r.ok) return j;
+          var e = new Error(j.error_description || j.error || 'Spotify answered ' + r.status);
+          e.code = j.error;
+          throw e;
+        });
+      });
   }
-  function canonicalYouTube(p) {
-    return p.v ? 'https://www.youtube.com/watch?v=' + p.v : 'https://www.youtube.com/playlist?list=' + p.list;
-  }
-  function musicFromSheet() { return mode() === 'google' && Array.isArray(state.music); }
-  function musicList() {
-    if (musicFromSheet()) return state.music;
-    if (mode() === 'demo') return DEMO_MUSIC;
-    return lsGet(LS.music, []);
-  }
-  function saveLocalMusic(list) { if (mode() === 'demo') DEMO_MUSIC = list; else lsSet(LS.music, list); }
-  function setMusicFromSheet(list) {
-    if (!Array.isArray(list)) return; // older Code.gs without music: the TV keeps its own list
-    var changed = JSON.stringify(list) !== JSON.stringify(state.music);
-    state.music = list;
-    if (changed && ui.page === 'music') renderMusic();
-  }
-  function findMusic(id) {
-    var l = musicList();
-    for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i];
-    return null;
-  }
-  function musicName(t) { return t.title || musicTitles[t.url] || 'YouTube sound'; }
-  var titleBusy = {};
-  function lookupTitles(list) { // names for links pasted without one (YouTube allows this lookup from the page)
-    list.forEach(function (t) {
-      var p = parseYouTube(t.url);
-      if (!p || t.title || musicTitles[t.url] || titleBusy[t.url]) return;
-      titleBusy[t.url] = 1;
-      fetchJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(canonicalYouTube(p)), 15000)
-        .then(function (j) {
-          if (!j || !j.title) return;
-          musicTitles[t.url] = j.title;
-          lsSet(LS.musicTitles, musicTitles);
-          if (ui.page === 'music') renderMusic(); else updateMusicNow();
-        })
-        .catch(function () { /* private, removed or not shareable */ });
+  function spToken() {
+    if (DEMO) return Promise.resolve('demo');
+    if (sp.access && Date.now() < sp.exp) return Promise.resolve(sp.access);
+    if (sp.refreshing) return sp.refreshing;
+    var l = spLogin();
+    if (!l.refresh) return Promise.reject(new Error('Spotify isn’t connected'));
+    sp.refreshing = spForm({ grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.client }).then(function (j) {
+      sp.refreshing = null;
+      sp.access = j.access_token; sp.exp = Date.now() + (j.expires_in - 120) * 1000;
+      if (j.refresh_token) spSaveLogin(l.client, j.refresh_token); // the old one stops working
+      return sp.access;
+    }, function (e) {
+      sp.refreshing = null;
+      if (e.code === 'invalid_grant') { // Spotify logins last 6 months, then someone has to sign in again
+        spDisconnect();
+        toast('The Spotify login has run out. Connect it again from your phone', 8000);
+      }
+      throw e;
     });
+    return sp.refreshing;
   }
-
-  function renderMusic() {
-    var list = musicList(), html = '';
-    list.forEach(function (t) {
-      var p = parseYouTube(t.url), on = music.cur && String(music.cur.id) === String(t.id);
-      html += '<button class="mtile focusable' + (on ? ' playing' : '') + '" data-action="music-play" data-id="' + esc(t.id) + '" data-key="mu:' + esc(t.id) + '">' +
-        '<span class="mthumb">' + (p && p.v ? '<img src="https://i.ytimg.com/vi/' + p.v + '/hqdefault.jpg" alt="">' : icon('music')) +
-        (on ? '<span class="mbadge">' + (music.state === YT_PAUSED ? 'Paused' : 'Playing') + '</span>' : '') + '</span>' +
-        '<span class="mname">' + esc(p ? musicName(t) : 'Not a YouTube link: ' + t.url) + '</span></button>';
-    });
-    html += '<button class="mtile madd focusable" data-action="music-add" data-key="mu:add"><span class="mthumb">' + icon('plus') +
-      '</span><span class="mname">Add a sound</span></button>';
-    rerender($('musicGrid'), html);
-    $('musicSub').textContent = list.length + ' sound' + (list.length === 1 ? '' : 's') +
-      (musicFromSheet() ? ' · add more in the Music tab of your shared sheet' : mode() === 'demo' ? ' · demo' : ' · saved on this TV');
-    lookupTitles(list);
-    updateMusicNow();
-  }
-
-  function updateMusicNow() {
-    var cur = music.cur, st = music.state, busy = cur && (st === YT_PLAYING || st === YT_BUFFERING || st === -1);
-    $('musicTitle').textContent = cur ? musicName(cur) : 'Pick a sound below';
-    $('musicState').textContent = !cur ? 'Nothing playing' : st === YT_PLAYING ? 'Playing' : st === YT_PAUSED ? 'Paused' :
-      st === YT_ENDED ? 'Finished' : 'Starting…';
-    var tg = $('musicToggle');
-    tg.innerHTML = icon(busy ? 'pause' : 'play') + (busy ? 'Pause' : 'Play');
-    tg.disabled = !cur;
-    $('musicRemove').disabled = !cur;
-    document.querySelector('[data-action="music-stop"]').disabled = !cur;
-    $('musicRepeat').setAttribute('aria-pressed', String(settings.musicRepeat !== false));
-    document.querySelector('.music-video').classList.toggle('has-sound', !!cur);
-    body.classList.toggle('music-playing', !!(cur && st === YT_PLAYING));
-  }
-  function musicIsPlaying() { return !!(music.cur && (music.state === YT_PLAYING || music.state === YT_BUFFERING)); }
-
-  function loadYouTubeApi(cb) {
-    if (window.YT && window.YT.Player) { cb(); return; }
-    loadYouTubeApi.queue.push(cb);
-    if (music.apiLoading) return;
-    music.apiLoading = true;
-    var prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = function () {
-      if (prev) prev();
-      var q = loadYouTubeApi.queue; loadYouTubeApi.queue = [];
-      q.forEach(function (f) { f(); });
-    };
-    var sc = document.createElement('script');
-    sc.src = 'https://www.youtube.com/iframe_api';
-    sc.onerror = function () { music.apiLoading = false; loadYouTubeApi.queue = []; music.cur = null; updateMusicNow(); renderMusic(); toast('Couldn’t reach YouTube — check the internet connection', 5000); };
-    document.head.appendChild(sc);
-  }
-  loadYouTubeApi.queue = [];
-
-  function startCurrent() {
-    var pl = music.player, p = music.p;
-    if (!pl || !p) return;
-    try {
-      if (p.v) pl.loadVideoById(p.v);
-      else { pl.loadPlaylist({ list: p.list, listType: 'playlist' }); pl.setLoop(settings.musicRepeat !== false); }
-    } catch (e) { /* player not ready yet: onReady starts it */ }
-  }
-
-  function musicPlay(id) {
-    var t = findMusic(id);
-    if (!t) return;
-    var p = parseYouTube(t.url);
-    if (!p) { toast('That isn’t a YouTube link I can play'); return; }
-    if (music.cur && String(music.cur.id) === String(t.id) && music.player) { musicToggle(); return; } // the playing tile: pause / resume
-    radioClear();
-    music.cur = t; music.p = p; music.state = -1;
-    renderMusic();
-    loadYouTubeApi(function () {
-      if (music.player) { startCurrent(); return; }
-      var vars = { autoplay: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3 };
-      if (location.origin && location.origin !== 'null') vars.origin = location.origin;
-      music.player = new YT.Player('ytPlayer', {
-        width: '100%', height: '100%',
-        events: {
-          onReady: function () {
-            var f = music.player.getIframe && music.player.getIframe();
-            if (f) f.setAttribute('tabindex', '-1'); // the remote must never move into the player
-            startCurrent();
-          },
-          onStateChange: onMusicState,
-          onError: onMusicError
-        },
-        playerVars: vars
+  function spApi(method, path, data, again) {
+    return spToken().then(function (t) {
+      return fetch('https://api.spotify.com/v1' + path, {
+        method: method, cache: 'no-store',
+        headers: Object.assign({ Authorization: 'Bearer ' + t }, data ? { 'Content-Type': 'application/json' } : {}),
+        body: data ? JSON.stringify(data) : undefined
+      });
+    }).then(function (r) {
+      if (r.status === 401 && !again) { sp.access = ''; return spApi(method, path, data, true); }
+      return r.text().then(function (txt) {
+        var j = null;
+        try { j = txt ? JSON.parse(txt) : null; } catch (e) { /* some player calls answer with plain text */ }
+        if (r.ok) return j;
+        var e = new Error(r.status === 429 ? 'Spotify is busy, try again in a minute' : (j && j.error && j.error.message) || 'Spotify answered ' + r.status);
+        e.status = r.status;
+        throw e;
       });
     });
   }
 
-  function onMusicState(e) {
-    if (!music.cur) return;
-    music.state = e.data;
-    if (e.data === YT_ENDED && settings.musicRepeat !== false) { // relaxing sounds: start again
-      try { if (music.p && music.p.list && !music.p.v) music.player.playVideoAt(0); else { music.player.seekTo(0, true); music.player.playVideo(); } } catch (x) { /* ignore */ }
+  function spRandom(n) {
+    var a = crypto.getRandomValues(new Uint8Array(n)), s = '';
+    for (var i = 0; i < n; i++) s += String.fromCharCode(a[i]);
+    return spB64(s);
+  }
+  function spB64(s) { return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+  function openSpotifySetup() {
+    var saved = spLogin().client || '';
+    openModal(
+      '<h3>Connect Spotify</h3>' +
+      '<ol class="sp-steps"><li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, sign in and press <b>Create app</b>. Any name will do.</li>' +
+      '<li>As the <b>Redirect URI</b>, paste exactly:<br><span class="tag-link">' + esc(spRedirect()) + '</span></li>' +
+      '<li>Tick <b>Web API</b> and <b>Web Playback SDK</b>, then save.</li>' +
+      '<li>Copy the app’s <b>Client ID</b> into this box.</li></ol>' +
+      '<form autocomplete="off" onsubmit="return false">' +
+      '<label class="field"><span>Client ID</span><input class="input" id="spClient" maxlength="64" spellcheck="false" data-noshift value="' + esc(saved) + '"></label>' +
+      '<div class="btn-row"><button type="button" class="btn focusable" data-action="close">Cancel</button>' +
+      '<button type="button" class="btn focusable" data-action="sp-login" data-for="here">Use on this device</button>' +
+      (mode() === 'google' ? '<button type="button" class="btn primary focusable" data-action="sp-login" data-for="tv">Connect the TV</button>' : '') +
+      '</div></form>');
+  }
+  function spStartLogin(forTv) {
+    var client = (($('spClient') || {}).value || '').trim();
+    if (!/^[0-9a-f]{32}$/i.test(client)) { toast('The Client ID is 32 letters and numbers. Copy it from your Spotify app’s page', 5000); return; }
+    // Ask the backend first: finding out after signing in that it is too old would waste the login.
+    (forTv ? api('spotify.ready') : Promise.resolve()).then(function () {
+      var verifier = spRandom(48), st = spRandom(12);
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (h) {
+        lsSet(LS.spotifyAuth, { verifier: verifier, state: st, client: client, forTv: forTv, at: Date.now() });
+        location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+          response_type: 'code', client_id: client, scope: SP_SCOPES, redirect_uri: spRedirect(), state: st,
+          code_challenge_method: 'S256', code_challenge: spB64(String.fromCharCode.apply(null, new Uint8Array(h)))
+        });
+      });
+    }).catch(function (e) {
+      toast(/unknown action/i.test(e.message) ? 'First update Code.gs in Apps Script and deploy a new version' : 'Couldn’t start: ' + e.message, 8000);
+    });
+  }
+  // Back from Spotify's login page: …/ManiBoard/?code=…&state=…
+  function spFinishLogin() {
+    var q = new URLSearchParams(location.search), a = lsGet(LS.spotifyAuth, null);
+    if (!q.get('state') || !(q.get('code') || q.get('error'))) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+    localStorage.removeItem(LS.spotifyAuth);
+    showPage('music');
+    if (!a || a.state !== q.get('state')) { toast('That Spotify sign-in was started somewhere else. Please try again', 6000); return; }
+    if (q.get('error')) { toast('Spotify wasn’t connected', 5000); return; }
+    toast('Connecting Spotify…', 15000);
+    spForm({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: spRedirect(), client_id: a.client, code_verifier: a.verifier })
+      .then(function (j) {
+        if (!a.forTv) { spSaveLogin(a.client, j.refresh_token); spBegin(); toast('Spotify is connected'); return; }
+        return api('spotify.put', { client: a.client, token: j.refresh_token }).then(function () {
+          openModal('<h3>Now look at the TV</h3><p class="lead">Open the <b>Spotify</b> window on the TV within an hour. It connects by itself in a few seconds.</p>' +
+            '<div class="btn-row"><button type="button" class="btn primary focusable" data-action="close">Done</button></div>');
+        });
+      })
+      .catch(function (e) { toast('Couldn’t connect Spotify: ' + e.message, 8000); });
+  }
+  // TV: collect the login a phone left with the backend.
+  function spTake(asked) {
+    if (spConnected() || sp.busy || mode() !== 'google') return;
+    sp.busy = true;
+    api('spotify.take').then(function (j) {
+      sp.busy = false;
+      if (j.spotify) { spSaveLogin(j.spotify.client, j.spotify.token); spBegin(); toast('Spotify is connected'); }
+      else if (asked) toast('Nothing yet. Start on your phone', 4000);
+    }, function (e) {
+      sp.busy = false;
+      if (asked) toast(/unknown action/i.test(e.message) ? 'First update Code.gs in Apps Script and deploy a new version' : e.message, 6000);
+    });
+  }
+  function spDisconnect() {
+    if (sp.player) { try { sp.player.disconnect(); } catch (e) { /* ignore */ } }
+    lsSet(LS.spotify, { client: spLogin().client || '' }); // the client ID stays, so only the sign-in has to be repeated
+    sp.access = ''; sp.lists = null; sp.listsAt = 0; sp.now = null; sp.player = null; sp.hereId = ''; sp.hereError = '';
+    if (ui.page === 'music') renderMusic(); else updateMusicNow();
+  }
+  function spBegin() { // connected: get the player ready, so that ManiBoard also shows up in the phone's Spotify app
+    if (DEMO || !spConnected()) return;
+    if (!MOBILE || ui.page === 'music') spLoadPlayer();
+    if (ui.page === 'music') { renderMusic(); spLoadLists(); spPoll(); }
+  }
+
+  // ---- The player inside this page
+  function spLoadPlayer() {
+    if (sp.player || sp.loading) return;
+    if (window.Spotify && window.Spotify.Player) { spMakePlayer(); return; }
+    sp.loading = true;
+    window.onSpotifyWebPlaybackSDKReady = function () { sp.loading = false; if (spConnected()) spMakePlayer(); };
+    var sc = document.createElement('script');
+    sc.src = 'https://sdk.scdn.co/spotify-player.js';
+    sc.onerror = function () { sp.loading = false; sc.remove(); }; // offline: tried again when the window is opened
+    document.head.appendChild(sc);
+  }
+  function spMakePlayer() {
+    var p = sp.player = new window.Spotify.Player({
+      name: MOBILE ? 'ManiBoard (phone)' : 'ManiBoard', volume: 1,
+      getOAuthToken: function (cb) { spToken().then(cb, function () { /* already reported */ }); }
+    });
+    function failed(e) { sp.hereId = ''; sp.hereError = e.message || 'unknown'; updateMusicNow(); }
+    p.addListener('ready', function (d) { sp.hereId = d.device_id; sp.hereError = ''; updateMusicNow(); });
+    p.addListener('not_ready', function () { sp.hereId = ''; updateMusicNow(); });
+    p.addListener('initialization_error', failed); // no DRM in this browser
+    p.addListener('authentication_error', failed);
+    p.addListener('account_error', function () { failed({ message: 'premium' }); toast('Spotify says this account isn’t Premium', 6000); });
+    p.addListener('playback_error', function (e) { toast('Spotify couldn’t play that here: ' + e.message, 6000); });
+    p.addListener('autoplay_failed', function () { toast('Press Play to start the music', 5000); });
+    p.addListener('player_state_changed', function (s) {
+      if (!s) { // moved to another device, or stopped
+        if (sp.now && sp.now.deviceId === sp.hereId) { spSetNow(null); setTimeout(spPoll, 1000); }
+        return;
+      }
+      var t = s.track_window.current_track;
+      spSetNow({
+        playing: !s.paused, uri: t && t.uri, title: t && t.name, artist: spArtists(t), art: spArt(t && t.album && t.album.images, 300),
+        ctx: s.context && s.context.uri, deviceId: sp.hereId, deviceName: 'here', shuffle: s.shuffle
+      });
+    });
+    p.connect();
+  }
+
+  // ---- What is playing
+  function spArtists(t) { return ((t && t.artists) || []).map(function (a) { return a.name; }).join(', '); }
+  function spArt(images, want) { // the smallest cover that is still big enough; playlists give no sizes for own covers
+    var best = '';
+    (images || []).forEach(function (i, n) { if (!n || !i.width || i.width >= want) best = i.url; });
+    return best;
+  }
+  function spIsHere(n) { return !!(n && sp.hereId && n.deviceId === sp.hereId); }
+  function spSetNow(n) {
+    if (n && n.playing && Date.now() < sp.quietUntil) n.playing = false;
+    if (n && n.playing && spIsHere(n) && radio.cur) radioClear(); // started from the phone's Spotify app
+    var before = sp.now;
+    sp.now = n;
+    if (ui.page === 'music' && (!before || !n || before.ctx !== n.ctx || before.playing !== n.playing)) renderMusic();
+    else updateMusicNow();
+  }
+  function spPoll() {
+    if (DEMO || !spConnected() || (spIsHere(sp.now) && sp.now.playing)) return; // the player in this page reports by itself
+    spApi('GET', '/me/player').then(function (j) {
+      if (!j || !j.device) { spSetNow(null); return; }
+      var t = j.item || {};
+      spSetNow({
+        playing: !!j.is_playing, uri: t.uri, title: t.name, artist: spArtists(t) || (t.show && t.show.name) || '',
+        art: spArt((t.album && t.album.images) || t.images, 300),
+        ctx: j.context && j.context.uri, deviceId: j.device.id, deviceName: j.device.name, shuffle: j.shuffle_state
+      });
+    }, function () { /* offline or busy: keep what is shown */ });
+  }
+  var spTicks = 0;
+  setInterval(function () {
+    if (document.hidden || DEMO) return;
+    var open = ui.page === 'music' && !body.classList.contains('photo-mode');
+    spTicks++;
+    if (spConnected()) { if (open || (sp.now && sp.now.playing && spTicks % 4 === 0)) spPoll(); } // in the background, now and then
+    else if (open && !MOBILE && Date.now() - sp.takeSince < SP_TAKE_FOR) spTake(false);
+  }, SP_TAKE_EVERY);
+
+  // ---- The tiles
+  function spLoadLists() {
+    if (DEMO) { sp.lists = DEMO_PLAYLISTS; renderMusic(); return; }
+    if (!spConnected() || Date.now() - sp.listsAt < 5 * 60e3) return;
+    sp.listsAt = Date.now();
+    spApi('GET', '/me/playlists?limit=50').then(function (j) {
+      sp.listsError = '';
+      sp.lists = (j.items || []).filter(Boolean).map(function (p) { return { uri: p.uri, name: p.name, art: spArt(p.images, 300) }; });
+      if (ui.page === 'music') renderMusic();
+    }, function (e) {
+      sp.listsAt = 0; sp.listsError = e.message;
+      if (ui.page === 'music') renderMusic();
+    });
+  }
+  function spTile(key, name, art, ic) {
+    var n = sp.now, on = n && n.uri && (key === 'liked' ? sp.startedKey === 'liked' && !/^spotify:(playlist|album|artist|show):/.test(n.ctx || '') : n.ctx === key);
+    return '<button class="mtile focusable' + (on ? ' playing' : '') + '" data-action="sp-play" data-id="' + esc(key) + '" data-key="sp:' + esc(key) + '">' +
+      '<span class="mthumb">' + (art ? '<img src="' + esc(art) + '" alt="">' : icon(ic)) + '</span>' +
+      '<span class="mname">' + esc(name) + '</span></button>';
+  }
+  function renderMusic() {
+    var on = spConnected(), html = '';
+    if (!on) {
+      html = '<div class="sp-connect"><h3>Play your Spotify here</h3>' + (MOBILE || mode() !== 'google'
+        ? '<p class="lead">You need Spotify Premium. It takes about five minutes, once.</p><button class="btn primary focusable" data-action="sp-setup" data-key="sp:setup">Connect Spotify</button>'
+        : '<p class="lead">Do this once, on your phone: open ManiBoard there, go to the Spotify window and press <b>Connect Spotify</b>. Leave this window open, and it connects by itself.</p>' +
+          '<button class="btn primary focusable" data-action="sp-take" data-key="sp:take">Check now</button>') + '</div>';
+    } else if (sp.lists) {
+      html = spTile('liked', 'Liked Songs', '', 'heart') + sp.lists.map(function (p) { return spTile(p.uri, p.name, p.art, 'music'); }).join('');
+    } else {
+      html = '<div class="empty">' + (sp.listsError ? 'Couldn’t load your playlists: ' + esc(sp.listsError) : 'Loading your playlists…') + '</div>';
     }
+    document.querySelector('.music-now').hidden = !on;
+    rerender($('musicGrid'), html);
+    $('musicSub').textContent = on && sp.lists ? 'Your playlists' + (DEMO ? ' · demo' : '') : '';
     updateMusicNow();
-    if (ui.page === 'music') renderMusic();
   }
-  function onMusicError(e) {
-    var why = e.data === 101 || e.data === 150 ? 'The owner of this video only allows it to play on YouTube itself — pick another one'
-      : e.data === 100 ? 'This video was removed or is private'
-      : e.data === 2 ? 'That YouTube link isn’t valid' : 'This video can’t be played here';
-    toast(why, 6000);
-    music.cur = null; music.state = -1;
-    try { music.player.stopVideo(); } catch (x) { /* ignore */ }
-    updateMusicNow(); renderMusic();
+  function updateMusicNow() {
+    var n = sp.now, where = spChosen(), tg = $('musicToggle');
+    $('musicTitle').textContent = (n && n.title) || 'Pick a playlist below';
+    $('musicArtist').textContent = (n && n.artist) || '\u00a0';
+    $('musicState').textContent = !n || !n.uri ? 'Nothing playing' : n.playing ? 'Playing' : 'Paused';
+    if (tg.getAttribute('data-on') !== String(!!(n && n.playing))) {
+      tg.setAttribute('data-on', String(!!(n && n.playing)));
+      tg.innerHTML = n && n.playing ? icon('pause') + 'Pause' : icon('play') + 'Play';
+    }
+    $('musicShuffle').setAttribute('aria-pressed', String(!!(n && n.shuffle)));
+    $('musicWhere').textContent = 'Plays on: ' + (where ? where.name : MOBILE ? 'this phone' : 'this screen');
+    var art = (n && n.art) || '', box = $('musicArt');
+    if (box.getAttribute('data-src') !== art) {
+      box.setAttribute('data-src', art);
+      box.innerHTML = art ? '<img src="' + esc(art) + '" alt="">' : icon('music');
+    }
+    var note = $('musicNote');
+    note.hidden = !(sp.hereError && !where);
+    note.textContent = 'This browser can’t play Spotify by itself. In Fully Kiosk, turn on Advanced Web Settings → Enable DRM protected content, then reload. ' +
+      'Or open the Spotify app on the TV once, come back, and choose it under “Plays on”.';
   }
+  // Only sound made by this page would be cut off by a reload.
+  function musicIsPlaying() { return !!(sp.now && sp.now.playing && spIsHere(sp.now)); }
 
-  function musicToggle() {
-    if (!music.cur || !music.player) return;
-    try {
-      if (musicIsPlaying()) music.player.pauseVideo();
-      else if (music.state === YT_ENDED) startCurrent();
-      else music.player.playVideo();
-    } catch (e) { /* not ready yet */ }
+  // ---- Buttons
+  function spChosen() { return lsGet(LS.spotifyDevice, null); } // { id, name }, or null = this page
+  function spWake() { try { if (sp.player) sp.player.activateElement(); } catch (e) { /* ignore */ } } // must run inside the key press
+  function spTarget() {
+    var c = spChosen();
+    if (!c) {
+      return spHereReady(Date.now() + 10e3);
+    }
+    return spApi('GET', '/me/player/devices').then(function (j) { // ids can change, so fall back to the name
+      var l = j.devices || [], d = l.filter(function (x) { return x.id === c.id; })[0] || l.filter(function (x) { return x.name === c.name; })[0];
+      if (!d) throw new Error('Open the Spotify app on ' + c.name + ' first, then try again');
+      return d.id;
+    });
   }
-  function musicStop() {
-    try { if (music.player) music.player.stopVideo(); } catch (e) { /* ignore */ }
-    music.cur = null; music.p = null; music.state = -1;
-    renderMusic();
-    if (ui.page === 'music') Nav.focus(document.querySelector('#musicGrid .mtile'));
+  function spHereReady(until) { // the player needs a few seconds after the page opens
+    if (sp.hereId) return Promise.resolve(sp.hereId);
+    if (sp.hereError) {
+      openSpotifyDevices();
+      return Promise.reject(new Error('This browser can’t play Spotify by itself. Choose another device'));
+    }
+    if (Date.now() > until) return Promise.reject(new Error('Spotify isn’t ready yet. Try again in a few seconds'));
+    spLoadPlayer();
+    return new Promise(function (ok) { setTimeout(ok, 300); }).then(function () { return spHereReady(until); });
   }
-  function musicRepeat() {
-    settings.musicRepeat = settings.musicRepeat === false;
-    var stored = lsGet(LS.settings, {}); stored.musicRepeat = settings.musicRepeat; lsSet(LS.settings, stored);
-    try { if (music.player && music.p && music.p.list && !music.p.v) music.player.setLoop(settings.musicRepeat); } catch (e) { /* ignore */ }
-    updateMusicNow();
-    toast(settings.musicRepeat ? 'Repeat on — the sound starts again when it ends' : 'Repeat off');
-  }
+  function spFail(e) { toast(e.status === 403 ? 'Spotify didn’t allow that: ' + e.message : e.message, 6000); }
+  function spAfter() { setTimeout(spPoll, 700); }
 
-  var musicRemoveTimer;
-  function musicRemove(btn) {
-    var cur = music.cur;
-    if (!cur) return;
-    if (!btn.classList.contains('armed')) { // OK twice to remove
-      btn.classList.add('armed');
-      btn.innerHTML = icon('trash') + 'OK again to remove';
-      clearTimeout(musicRemoveTimer);
-      musicRemoveTimer = setTimeout(function () { btn.classList.remove('armed'); btn.innerHTML = icon('trash') + 'Remove'; }, 3500);
+  function musicPlay(key) {
+    if (sp.busy) return;
+    var n = sp.now;
+    if (n && n.uri && (n.ctx === key || (key === 'liked' && document.querySelector('.mtile.playing[data-id="liked"]')))) { musicToggle(); return; } // the playing tile: pause / resume
+    if (DEMO) {
+      var d = DEMO_PLAYLISTS.filter(function (p) { return p.uri === key; })[0];
+      sp.startedKey = key; radioClear();
+      spSetNow({ playing: true, uri: 'demo', title: 'First song', artist: d ? d.name : 'Liked Songs', art: '', ctx: d ? key : '', deviceId: 'demo', shuffle: false });
       return;
     }
-    clearTimeout(musicRemoveTimer);
-    btn.classList.remove('armed'); btn.innerHTML = icon('trash') + 'Remove';
-    var id = String(cur.id);
-    musicStop();
-    if (musicFromSheet()) {
-      var backup = state.music;
-      state.music = state.music.filter(function (t) { return String(t.id) !== id; });
-      renderMusic();
-      api('music.delete', { id: id }).then(function (j) { setMusicFromSheet(j.music); })
-        .catch(function (err) { state.music = backup; renderMusic(); toast('Couldn’t remove — ' + err.message, 5000); });
-    } else {
-      saveLocalMusic(musicList().filter(function (t) { return String(t.id) !== id; }));
-      renderMusic();
-    }
-    toast('Removed');
+    spWake();
+    radioClear(); sp.quietUntil = 0; sp.busy = true;
+    toast('Starting…', 6000);
+    spTarget().then(function (id) {
+      var what = key === 'liked' ? spLiked() : Promise.resolve({ context_uri: key });
+      return what.then(function (data) { return spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), data); });
+    }).then(function () {
+      sp.busy = false; sp.startedKey = key;
+      $('toast').classList.remove('show');
+      spAfter();
+    }, function (e) { sp.busy = false; spFail(e); });
+  }
+  function spLiked() { // the newest 100: Spotify has no address for "Liked Songs" that apps may play
+    var get = function (o) { return spApi('GET', '/me/tracks?limit=50&offset=' + o); };
+    return get(0).then(function (a) {
+      return (a.next ? get(50) : Promise.resolve({ items: [] })).then(function (b) {
+        var uris = a.items.concat(b.items).map(function (i) { return i.track && i.track.uri; }).filter(Boolean);
+        if (!uris.length) throw new Error('There are no Liked Songs yet');
+        return { uris: uris };
+      });
+    });
+  }
+  function spSend(method, path) {
+    if (DEMO) return;
+    spWake();
+    spApi(method, path).then(spAfter, spFail);
+  }
+  function spPause() {
+    if (DEMO) { sp.now.playing = false; renderMusic(); return; }
+    spSend('PUT', '/me/player/pause?device_id=' + encodeURIComponent(sp.now.deviceId));
+  }
+  function musicToggle() {
+    var n = sp.now;
+    if (!n || !n.uri) { toast('Pick a playlist below'); return; }
+    if (n.playing) { spPause(); return; }
+    radioClear(); sp.quietUntil = 0;
+    if (DEMO) { n.playing = true; renderMusic(); return; }
+    spWake();
+    spTarget().then(function (id) { // carries on where it was, on the chosen device
+      return n.deviceId === id ? spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(id))
+        : spApi('PUT', '/me/player', { device_ids: [id], play: true });
+    }).then(spAfter, spFail);
+  }
+  function musicSkip(way) { if (sp.now && sp.now.uri) spSend('POST', '/me/player/' + way + '?device_id=' + encodeURIComponent(sp.now.deviceId)); else toast('Pick a playlist below'); }
+  function musicShuffle() {
+    var n = sp.now;
+    if (!n || !n.uri) { toast('Pick a playlist first'); return; }
+    n.shuffle = !n.shuffle;
+    updateMusicNow();
+    spSend('PUT', '/me/player/shuffle?state=' + n.shuffle + '&device_id=' + encodeURIComponent(n.deviceId));
+  }
+  // The radio starts: be quiet, but leave a phone or speaker in another room alone.
+  function musicHush() {
+    var n = sp.now, c = spChosen();
+    if (!n || !n.playing || !(DEMO || spIsHere(n) || (c && (c.id === n.deviceId || c.name === n.deviceName)))) return;
+    sp.quietUntil = Date.now() + 5000;
+    spPause();
+    n.playing = false;
   }
 
-  function openAddMusic() {
-    openModal(
-      '<h3>Add a sound</h3>' +
-      '<p class="lead">' + (musicFromSheet()
-        ? 'Easiest on your phone: open the shared sheet → <b>Music</b> tab → paste a YouTube link in the “YouTube link” column. Or type one here.'
-        : 'Type a YouTube link — the short youtu.be/… form is quickest.') + '</p>' +
-      '<form autocomplete="off" onsubmit="return false">' +
-      '<label class="field"><span>YouTube link</span><input class="input" id="musicUrl" maxlength="500" spellcheck="false" data-noshift placeholder="e.g. youtu.be/eKFTSSKCzWA" data-autofocus></label>' +
-      '<label class="field"><span>Name (optional)</span><input class="input" id="musicName" maxlength="120" placeholder="Filled in from YouTube if left empty"></label>' +
-      '<div class="btn-row"><button type="button" class="btn focusable" data-action="close">Cancel</button>' +
-      '<button type="button" class="btn primary focusable" data-action="submit-music">' + icon('plus') + 'Add</button></div></form>');
+  function openSpotifyDevices() {
+    var html = function (list) {
+      var c = spChosen(), row = function (id, name, on) {
+        return '<button type="button" class="btn focusable" data-action="sp-device" data-id="' + esc(id) + '" data-name="' + esc(name) + '" aria-pressed="' + on + '">' + (on ? icon('check') : '') + esc(name) + '</button>';
+      };
+      return '<h3>Play Spotify on</h3><div class="sp-devices">' +
+        (sp.hereError ? '' : row('', MOBILE ? 'This phone' : 'This screen (ManiBoard)', !c)) +
+        (list || []).filter(function (d) { return d.id && d.id !== sp.hereId && !d.is_restricted; }).map(function (d) { return row(d.id, d.name, !!c && (c.id === d.id || c.name === d.name)); }).join('') + '</div>' +
+        '<p class="lead">' + (list ? 'Is the TV’s own Spotify app missing? Open it once, come back here and look again.' : 'Looking for devices…') + '</p>' +
+        '<div class="btn-row"><button type="button" class="btn danger focusable" data-action="sp-disconnect">Disconnect Spotify</button>' +
+        '<button type="button" class="btn focusable" data-action="close">Close</button></div>';
+    };
+    openModal(html(null));
+    if (DEMO) { openModal(html([{ id: 'd1', name: 'Living room TV' }])); return; }
+    var stillOpen = function () { return !modal.hidden && sheet.querySelector('.sp-devices'); };
+    spApi('GET', '/me/player/devices').then(function (j) { if (stillOpen()) openModal(html(j.devices || [])); }, function (e) { if (stillOpen()) spFail(e); });
   }
-  function submitMusic() {
-    var url = (($('musicUrl') || {}).value || '').trim(), name = (($('musicName') || {}).value || '').trim();
-    var p = parseYouTube(url);
-    if (!p) { toast('That doesn’t look like a YouTube link'); return; }
-    if (!/^https?:\/\//i.test(url)) url = canonicalYouTube(p);
+  function spPickDevice(id, name) {
+    if (id) lsSet(LS.spotifyDevice, { id: id, name: name }); else localStorage.removeItem(LS.spotifyDevice);
+    var n = sp.now, to = id || sp.hereId;
     closeModal();
-    var item = { id: 'tmp' + Date.now(), title: name, url: url };
-    if (musicFromSheet()) {
-      state.music = state.music.concat([item]);
-      renderMusic();
-      api('music.add', { url: url, title: name }).then(function (j) { setMusicFromSheet(j.music); })
-        .catch(function (err) {
-          state.music = state.music.filter(function (t) { return t.id !== item.id; });
-          renderMusic(); toast('Couldn’t add — ' + err.message, 5000);
-        });
-    } else {
-      item.id = 'l' + Date.now();
-      saveLocalMusic(musicList().concat([item]));
-      renderMusic();
+    updateMusicNow();
+    if (!DEMO && n && n.playing && to && n.deviceId !== to) { // music is on: move it over
+      spWake();
+      spApi('PUT', '/me/player', { device_ids: [to], play: true }).then(spAfter, spFail);
     }
-    toast('Added — press OK on it to play');
-    setTimeout(function () { Nav.focus(document.querySelector('#musicGrid [data-key="mu:' + item.id + '"]') || document.querySelector('#musicGrid .madd')); }, 300);
   }
 
-  // If anything ever puts the highlight inside the YouTube player, take it back: the remote's
-  // keys would otherwise go to YouTube and the dashboard would stop responding.
+  // If anything ever puts the highlight inside an iframe (Spotify's player adds one), take it back: the
+  // remote's keys would otherwise go there and the dashboard would stop responding.
   window.addEventListener('blur', function () {
     setTimeout(function () {
       var a = document.activeElement;
@@ -1869,7 +2039,7 @@
   }
 
   function radioStart(s) {
-    if (music.cur) musicStop();
+    musicHush();
     radio.cur = s; radio.tries = 0; radio.state = 'connecting';
     connectRadio();
     if (ui.page === 'radio') renderRadio();
@@ -2268,7 +2438,7 @@
     if (apiChanged) {
       state.events = []; state.tasks = []; state.updated = null; state.errShown = false;
       state.meals = {}; state.mealDates = {}; state.monthCache = {};
-      state.groceries = []; state.water = []; state.music = null;
+      state.groceries = []; state.water = [];
       if (mode() === 'local') { mergeMeals(objToMealList(lsGet(LS.meals, {}))); state.groceries = lsGet(LS.groceries, []); }
       loadDashboard();
       loadPhotos(true);
@@ -2465,8 +2635,8 @@
       return false;
     }
     if (!modal.hidden) return false;
-    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && music.cur) { musicToggle(); return true; } // remote play/pause = music
-    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && radio.cur) { radioToggle(); return true; } // … or radio
+    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && radio.cur) { radioToggle(); return true; } // remote play/pause = radio
+    if ((e.key === 'MediaPlayPause' || e.keyCode === 179) && sp.now && sp.now.uri) { musicToggle(); return true; } // … or music
     if (body.classList.contains('photo-mode')) {
       if (dir === 'right') { showPhoto(1); return true; }
       if (dir === 'left') { showPhoto(-1); return true; }
@@ -2475,7 +2645,7 @@
     }
     if (e.key === 'MediaTrackNext' || e.keyCode === 176 || e.key === 'MediaFastForward') { showPhoto(1); return true; }
     if (e.key === 'MediaTrackPrevious' || e.keyCode === 177 || e.key === 'MediaRewind') { showPhoto(-1); return true; }
-    if (e.key === 'MediaPlayPause' || e.keyCode === 179) { if (music.cur) musicToggle(); else enterPhotoMode(); return true; }
+    if (e.key === 'MediaPlayPause' || e.keyCode === 179) { enterPhotoMode(); return true; } // nothing is loaded that it could pause (see above)
     return false;
   });
 
@@ -2538,13 +2708,17 @@
       case 'g-toggle': toggleGrocery(el); break;
       case 'g-delete': deleteGrocery(el); break;
       // music
-      case 'music-play': musicPlay(el.getAttribute('data-id')); break;
+      case 'sp-play': musicPlay(el.getAttribute('data-id')); break;
       case 'music-toggle': musicToggle(); break;
-      case 'music-stop': musicStop(); break;
-      case 'music-repeat': musicRepeat(); break;
-      case 'music-remove': musicRemove(el); break;
-      case 'music-add': openAddMusic(); break;
-      case 'submit-music': submitMusic(); break;
+      case 'music-prev': musicSkip('previous'); break;
+      case 'music-next': musicSkip('next'); break;
+      case 'music-shuffle': musicShuffle(); break;
+      case 'music-where': openSpotifyDevices(); break;
+      case 'sp-device': spPickDevice(el.getAttribute('data-id'), el.getAttribute('data-name')); break;
+      case 'sp-setup': openSpotifySetup(); break;
+      case 'sp-login': spStartLogin(el.getAttribute('data-for') === 'tv'); break;
+      case 'sp-take': spTake(true); break;
+      case 'sp-disconnect': closeModal(); spDisconnect(); break;
       // radio
       case 'radio-play': radioPlay(el.getAttribute('data-id')); break;
       case 'radio-fav': radioFavToggle(); break;
@@ -2669,14 +2843,8 @@
   })();
 
   // ------------------------------------------------------------------ demo data (?demo=1)
-  var DEMO_MUSIC = [
-    { id: 'dm1', title: 'Forest waterfall & birds', url: 'https://www.youtube.com/watch?v=eKFTSSKCzWA' },
-    { id: 'dm2', title: 'Gentle night rain', url: 'https://www.youtube.com/watch?v=q76bMs-NwRk' },
-    { id: 'dm3', title: 'Relaxing piano & water', url: 'https://www.youtube.com/watch?v=77ZozI0rw7w' },
-    { id: 'dm4', title: 'Waterfall with soft music', url: 'https://www.youtube.com/watch?v=lE6RYpe9IT0' },
-    { id: 'dm5', title: 'Rainstorm for deep sleep', url: 'https://www.youtube.com/watch?v=yIQd2Ya0Ziw' },
-    { id: 'dm6', title: 'Flying — meditation music', url: 'https://www.youtube.com/watch?v=1ZYbU82GVz4' }
-  ];
+  var DEMO_PLAYLISTS = ['Morning bhajans', 'Bollywood 90s', 'Sindhi songs', 'Dinner time', 'Road trip', 'Kishore Kumar', 'Rain sounds', 'Party']
+    .map(function (n, i) { return { uri: 'spotify:playlist:demo' + i, name: n, art: '' }; });
   var DEMO_PHOTOS = [
     { src: 'https://picsum.photos/id/1015/1920/1080', w: 1920, h: 1080 },
     { src: 'https://picsum.photos/id/1036/1920/1080', w: 1920, h: 1080 },
@@ -2759,6 +2927,8 @@
   renderTodos(true);
   renderGroceries();
   logWaterFromTag();
+  spFinishLogin();
+  setTimeout(spBegin, 3000); // after the calendar and photos
   if (mode() === 'google') setPhotos(lsGet(LS.photos, []));
   loadDashboard();
   loadPhotos(false);

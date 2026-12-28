@@ -7,7 +7,7 @@
  *   • photos from SHARED Google Photos albums
  *   • a weekly meal plan + grocery list kept in a Google Sheet you share with your family
  *   • a water log (one row per drink) in the same sheet
- *   • a list of YouTube sounds for the Music window (Music tab in the same sheet)
+ *   • a list of YouTube sounds for the older Music window (Music tab in the same sheet; Spotify replaced it)
  *
  * Your key, album links etc. live in Settings.gs — updating ManiBoard only replaces this file.
  * Full setup steps are in README.md.
@@ -106,6 +106,21 @@ function doGet(e) {
       case 'music.delete':
         requireText_(p.id, 'id');
         return json_(withLock_(function () { deleteMusic_(p.id); return { music: listMusic_() }; }));
+
+      // ---- Spotify sign-in: a phone leaves the login here for up to an hour, and the TV collects it once
+      case 'spotify.ready':
+        return json_({ ok: true });
+      case 'spotify.put':
+        requireText_(p.client, 'client');
+        requireText_(p.token, 'token');
+        CacheService.getScriptCache().put('spotify', JSON.stringify({ client: p.client, token: p.token }), 3600);
+        return json_({ ok: true });
+      case 'spotify.take':
+        return json_(withLock_(function () {
+          const cache = CacheService.getScriptCache(), v = cache.get('spotify');
+          if (v) cache.remove('spotify');
+          return { spotify: v ? JSON.parse(v) : null };
+        }));
 
       // ---- Water (Google Sheet). Both calls are safe to repeat: the phone retries after a bad connection.
       case 'water.add':

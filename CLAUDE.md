@@ -43,7 +43,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
    **Deploy → Manage deployments → ✏ → Version: New version → Deploy**. Never tell them to use
    "New deployment", because that changes the URL. Say clearly when a change needs this step. Keep
    the frontend working with an older backend: check whether a response field exists before using it.
-   For example, `j.music` missing means the TV keeps its own list.
+   For example, "Unknown action" for `spotify.ready` tells the owner to update Code.gs.
 
 ## Fully Kiosk / Android TV quirks (each one caused a real bug)
 
@@ -90,8 +90,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 - **Home:** clock, date, weather on the left. A compact right column with Calendar, To-do and
   Next meals. Icons beside the greeting: Refresh, Photo mode, Next photo.
 - **Month**, **Meals** (planner + Groceries): from the shared Google Sheet.
-- **Music:** tiles of YouTube links. OK plays inside the page with the YouTube IFrame API; the kiosk
-  must never leave the page. See Music below.
+- **Music** (tab label "Spotify"): Spotify playlists, played in the page or on another Spotify device. See Music below.
 - **Radio:** Favourites, Hindi, Hindi devotional and Sindhi stations. See Radio below.
 - **Settings:** a full window, every field a group. The clock font is fixed (Poppins thin through
   `--clock-font`); there is no font picker any more.
@@ -114,24 +113,18 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
   - **No backgrounds or boxes** on any overlay (the owner's choice): text and icons with a soft shadow,
     plus a gentle dark fade at the top and bottom. Top and bottom margins are equal (`--pm`).
 
-## Music (YouTube)
+## Music (Spotify)
 
-- List source: the sheet's **Music** tab (A = name, optional; B = YouTube link; C = hidden ID). The
-  backend creates the tab on first use. With an older backend, the TV keeps its own list in
-  localStorage. Names missing from the sheet are looked up client-side through YouTube oEmbed (CORS allowed).
-- The Music page is **never `display:none`**. It gets `visibility:hidden` + `.nav-off`, so the player
-  keeps playing in other windows and in photo mode. The iframe has `pointer-events:none` and
-  `tabindex=-1`, and a `window` blur guard pulls focus back if it ever enters the iframe (otherwise
-  the remote goes dead).
-- The owner wants a music player and would rather not see the video. YouTube's API rules forbid hiding or covering
-  the player and require at least 200 x 200 px, so on 2026-12-27 they chose a small square video beside the title and
-  buttons (`.music-video`). Keep it uncovered and never below 200 px. A player with no video needs non-YouTube audio links.
-- Don't reload (self-update or the 4 am daily reload) while music is playing.
-- YouTube Premium normally does **not** apply: it needs the browser signed in to the Premium account with
-  YouTube cookies allowed, and Google usually blocks sign-in in kiosk WebViews (Fully's FAQ has a workaround: Fake
-  User Agent = Edge, not tested on this TV). The page uses the normal youtube.com player, not youtube-nocookie. Errors 101/150 mean the owner disallows embedding: show a message, pick another.
-- If audio won't start on the TV, the owner should turn on Fully → Web Content Settings → Autoplay Videos.
-- YouTube embeds don't work from `file://`. Test over `http://` (for example `python -m http.server`).
+- Replaced the YouTube tab, whose embedded player showed ads. Needs Premium. Web API for lists and control, Web Playback SDK for sound in the page.
+- The SDK needs Widevine DRM. In Fully that is "Enable DRM protected content (experimental)", and developers report Android WebViews
+  failing with "No supported keysystem". The fallback is "Plays on": control the TV's own Spotify app (or any Connect device) through the Web API.
+  Neither has been confirmed on the owner's TV.
+- Sign-in is on the phone (the remote can't type into Spotify's login page). The phone leaves the login with `spotify.put`, the TV collects
+  it once with `spotify.take`. A refresh token lasts 180 days, and each refresh may replace it, so never share one between two devices.
+- The client ID and tokens live only in localStorage. Never commit them.
+- Spotify's rules: covers uncropped with nothing on top, and personal use only.
+- The backend's `music*` actions and the sheet's Music tab are left over from YouTube; the page no longer uses them.
+- Don't reload (self-update or the 4 am daily reload) while the page itself is playing.
 
 ## Radio
 
@@ -153,7 +146,7 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 
 - `doGet` with `key` and `action`: `dashboard`, `events`, `event.add/update/delete`, `photos`,
   `task.add/toggle/delete`, `meals`, `meal.set`, `grocery.add/toggle/delete/clear`, `music`,
-  `music.add`, `music.delete`.
+  `music.add`, `music.delete` (unused now), `spotify.ready/put/take`.
 - Sheet tabs: Meals, Groceries, Music. Changes from the TV show in the sheet immediately; phone
   edits reach the TV within about 3 minutes (dashboard refresh). Everything also refreshes hourly
   (`refreshAll`).
@@ -170,7 +163,7 @@ protocol** (`--headless=new --remote-debugging-port=…`) with a small Node scri
   rotates `#stage`. Inside the rotated stage, measure with `offsetWidth/Height`, not
   `getBoundingClientRect`.
 - Simulate Fully's echo tap: an Enter keydown followed by `Input.dispatchMouseEvent` at the element.
-- For music, add `--autoplay-policy=no-user-gesture-required` and serve over http.
+- For Spotify, mock `api.spotify.com`, `accounts.spotify.com` and `sdk.scdn.co`: headless Chromium has no Widevine and there is no test login.
 - Measure instead of eyeballing: overlaps, gaps, margins, whether text is clipped.
 
 Headless Chrome is not the TV. Say what was verified in Chrome and what only the TV can confirm
