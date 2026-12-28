@@ -801,34 +801,38 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 body.on-radio .scrim { background: rgba(0, 0, 0, 0.55); }
 .page-radio { display: flex; }
 .radio-panel { flex: 1; min-width: 0; }
-.radio-now { padding: 0.4rem 1.8rem 1.4rem; flex: none; }
+.radio-now { display: flex; align-items: center; gap: 1.6rem; padding: 0 1.8rem 0.2rem; flex: none; }
+.radio-now .music-controls { flex: none; }
 .radio-now .btn[aria-pressed="true"] .ic { fill: currentColor; }
-.radio-now .music-title { margin-bottom: 0.2rem; }
-.radio-song { /* always one line high, so the buttons don't jump when a title arrives */
-  min-height: 1.3em; margin-bottom: 1.2rem; font-size: 1.4rem; line-height: 1.3; color: var(--muted);
+.radio-now .music-title { margin: 0.1rem 0; font-size: 1.9rem; -webkit-line-clamp: 1; }
+.radio-song { /* always one line high, so nothing jumps when a title arrives */
+  min-height: 1.3em; font-size: 1.25rem; line-height: 1.3; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.rsong { /* on the card: up to two lines */
-  margin-top: 0.2rem; font-size: 1.05rem; line-height: 1.3; color: var(--text);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.radio-empty { margin: 0.4rem 0.8rem 0.8rem; font-size: 1.2rem; color: var(--muted); }
-.radio-lang { margin: 1rem 0.8rem 0.2rem; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
-.radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; padding: 0.6rem 0.8rem 1rem; }
+.radio-lang { margin: 0.35rem 0.8rem 0; font-size: 1.15rem; font-weight: 700; line-height: 1.3; color: var(--muted); }
+.radio-lang small { margin-left: 0.8rem; font-size: 1.05rem; font-weight: 500; }
+/* Small cards, so that nearly every station fits on the portrait screen without scrolling */
+.radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.4rem 0.5rem; padding: 0.3rem 0.8rem 0.2rem; }
 .rtile {
-  display: flex; align-items: center; gap: 1.2rem; min-width: 0; padding: 1.2rem 1.3rem;
-  border: 0; border-radius: 1.1rem; background: rgba(255, 255, 255, 0.05); text-align: left;
+  display: block; min-width: 0; padding: 0.22rem 0.8rem; border: 0; border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.05); text-align: left;
 }
-.rtile > .ic { flex: none; font-size: 2.2rem; color: var(--accent); }
-.rtext { min-width: 0; }
-.rtile .mname { padding: 0; }
-.rnote { display: block; margin-top: 0.2rem; font-size: 1.05rem; color: var(--muted); }
+.rhead { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; line-height: 1.3; }
+.rhead .ic { flex: none; color: var(--accent); }
+.rname { flex: 0 1 auto; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rads { flex: none; margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.rsub { /* always two lines high, so the cards don't move when a title arrives */
+  display: block; height: 2.5em; font-size: 1.05rem; line-height: 1.25; overflow: hidden;
+}
+.rsong, .rnote { color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rnote { color: var(--muted); }
 .rtile.playing { background: rgba(245, 185, 74, 0.16); }
-.rtile.playing .mname { color: var(--accent); }
+.rtile.playing .rname { color: var(--accent); }
 .mobile .page-radio { flex-direction: column; } /* or a long song title widens the page */
 .mobile .radio-panel { flex: none; width: auto; }
-.mobile .radio-now { padding: 0.4rem 1.2rem 1rem; }
-.mobile .radio-grid { grid-template-columns: minmax(0, 1fr); }
+.mobile .radio-now { flex-wrap: wrap; gap: 0.8rem; padding: 0.4rem 1.2rem 1rem; }
+.mobile .radio-now .music-info { flex: 1 0 100%; }
+.mobile .radio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ---------- Water card (Home, photo mode, and after tapping an NFC tag) ---------- */
 :root { --water: #62bdf0; }

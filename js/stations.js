@@ -2,6 +2,7 @@
 //   lang: 'Hindi', 'Hindi devotional' or 'Sindhi' (the section it shows under)
 //   url:  a direct MP3 or AAC stream. It must start with https:// (the page is https, so browsers block
 //         http streams), and it can't be an .m3u8 link (the player here doesn't read those).
+//   ads:  true if the station may carry adverts; its card then says "Ads?".
 //   id:   never change it once used: favourites are saved by id.
 // All of them were checked on 2026-12-27: each played, and most named the song that was on.
 window.MANIBOARD_STATIONS = [
@@ -15,22 +16,22 @@ window.MANIBOARD_STATIONS = [
   { id: 'hi-alka', lang: 'Hindi', name: 'Alka Yagnik', note: 'Singer', url: 'https://drive.uber.radio/uber/bollywoodalkayagnik/icecast.audio' },
   { id: 'hi-shreya', lang: 'Hindi', name: 'Shreya Ghoshal', note: 'Singer', url: 'https://drive.uber.radio/uber/bollywoodshreyaghosal/icecast.audio' },
   // Hosted by Zeno, which can put adverts into its streams.
-  { id: 'hi-retro', lang: 'Hindi', name: 'Radio Retro Bollywood', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/v2zfmxef798uv' },
-  { id: 'hi-kishore', lang: 'Hindi', name: 'Kishore Kumar', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/0ghtfp8ztm0uv' },
-  { id: 'hi-lata', lang: 'Hindi', name: 'Lata Mangeshkar', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/g95zm67prfhvv' },
-  { id: 'hi-rafi', lang: 'Hindi', name: 'Mohammed Rafi', note: 'Old songs · may have ads', url: 'https://stream.zeno.fm/0zkr7x8ztm0uv' },
+  { id: 'hi-retro', lang: 'Hindi', name: 'Radio Retro Bollywood', note: 'Old songs', ads: true, url: 'https://stream.zeno.fm/v2zfmxef798uv' },
+  { id: 'hi-kishore', lang: 'Hindi', name: 'Kishore Kumar', note: 'Old songs', ads: true, url: 'https://stream.zeno.fm/0ghtfp8ztm0uv' },
+  { id: 'hi-lata', lang: 'Hindi', name: 'Lata Mangeshkar', note: 'Old songs', ads: true, url: 'https://stream.zeno.fm/g95zm67prfhvv' },
+  { id: 'hi-rafi', lang: 'Hindi', name: 'Mohammed Rafi', note: 'Old songs', ads: true, url: 'https://stream.zeno.fm/0zkr7x8ztm0uv' },
   // Mirchi's own streams for the USA. Its Indian FM stations have no https MP3/AAC stream that we found, and Radio City has none either.
-  { id: 'hi-mirchi-nj', lang: 'Hindi', name: 'Radio Mirchi', note: 'New Jersey · may have ads', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/NJS_HIN_ESTAAC.aac' },
-  { id: 'hi-mirchi-sf', lang: 'Hindi', name: 'Radio Mirchi', note: 'San Francisco · may have ads', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SFO_HIN_PSTAAC.aac' },
+  { id: 'hi-mirchi-nj', lang: 'Hindi', name: 'Radio Mirchi NJ', note: 'New Jersey', ads: true, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/NJS_HIN_ESTAAC.aac' },
+  { id: 'hi-mirchi-sf', lang: 'Hindi', name: 'Radio Mirchi SF', note: 'San Francisco', ads: true, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SFO_HIN_PSTAAC.aac' },
   // From TuneIn's Bollywood list. They play straight from each station, because TuneIn's own player is a
   // web page inside the page, which the remote can't work.
-  { id: 'hi-lycagold', lang: 'Hindi', name: 'Lyca Gold', note: 'On TuneIn · may have ads', url: 'https://listen-lycaradio.sharp-stream.com/1035.mp3' },
-  { id: 'hi-lyca', lang: 'Hindi', name: 'Lyca Radio', note: 'On TuneIn · may have ads', url: 'https://listen-lycaradio.sharp-stream.com/1458.mp3' },
-  { id: 'hi-namkin', lang: 'Hindi', name: 'Radio Namkin', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/yg1qhsbaqv5tv' },
-  { id: 'hi-hits', lang: 'Hindi', name: 'Hits of Bollywood', note: 'On TuneIn · may have ads', url: 'https://stream.zeno.fm/8ty8szwpwfeuv' },
+  { id: 'hi-lycagold', lang: 'Hindi', name: 'Lyca Gold', note: 'On TuneIn', ads: true, url: 'https://listen-lycaradio.sharp-stream.com/1035.mp3' },
+  { id: 'hi-lyca', lang: 'Hindi', name: 'Lyca Radio', note: 'On TuneIn', ads: true, url: 'https://listen-lycaradio.sharp-stream.com/1458.mp3' },
+  { id: 'hi-namkin', lang: 'Hindi', name: 'Radio Namkin', note: 'On TuneIn', ads: true, url: 'https://stream.zeno.fm/yg1qhsbaqv5tv' },
+  { id: 'hi-hits', lang: 'Hindi', name: 'Hits of Bollywood', note: 'On TuneIn', ads: true, url: 'https://stream.zeno.fm/8ty8szwpwfeuv' },
 
   // The Bhakti World stream names (hot, dard, ibadat…) are odd but right: each named matching bhajans when checked.
-  { id: 'hd-bhakti', lang: 'Hindi devotional', name: 'Bhakti Sangeet', note: 'Bhajans · may have ads', url: 'https://stream.zeno.fm/epylmeu4zf7vv' },
+  { id: 'hd-bhakti', lang: 'Hindi devotional', name: 'Bhakti Sangeet', note: 'Bhajans', ads: true, url: 'https://stream.zeno.fm/epylmeu4zf7vv' },
   { id: 'hd-ganesh', lang: 'Hindi devotional', name: 'Ganesh Ji', note: 'Bhakti World', url: 'https://radio2bindia.out.airtime.pro/radio2bindia_a' },
   { id: 'hd-shiva', lang: 'Hindi devotional', name: 'Shiv Ji', note: 'Bhakti World', url: 'https://hot.out.airtime.pro/hot_a' },
   { id: 'hd-ram', lang: 'Hindi devotional', name: 'Shri Ram', note: 'Bhakti World', url: 'https://dard.out.airtime.pro/dard_a' },
@@ -42,11 +43,11 @@ window.MANIBOARD_STATIONS = [
   { id: 'hd-mahakatha', lang: 'Hindi devotional', name: 'Mahakatha Radio', note: 'Sanskrit mantras', url: 'https://mahakatharadio.com/api/station/live.mp3' },
   { id: 'hd-kripalu', lang: 'Hindi devotional', name: 'Kripalu Bhakti Dhara', note: 'Kirtan and talks', url: 'https://kbd.out.airtime.pro/kbd_b' },
   { id: 'hd-iskcon', lang: 'Hindi devotional', name: 'Hare Krishna Kirtan', note: 'Mantra Radio', url: 'https://whsh4u-panel.com/proxy/gsedemag?mp=/stream' },
-  { id: 'hd-radhasoami', lang: 'Hindi devotional', name: 'Radhasoami', note: 'Rakshak Jeev Ke · may have ads', url: 'https://stream.zeno.fm/bffppg1gwa0uv' },
-  { id: 'hd-mata', lang: 'Hindi devotional', name: 'Bhakti Sagar', note: 'Mata bhajans · may have ads', url: 'https://stream.zeno.fm/syu0rdutvxhvv' },
-  { id: 'hd-bhakti2', lang: 'Hindi devotional', name: 'Bhakti Sangeet 2', note: 'Bhajans · may have ads', url: 'https://stream.zeno.fm/ut3kgm1vsa0uv' },
-  { id: 'hd-goldy', lang: 'Hindi devotional', name: 'Goldy Aaradhna', note: 'Bhajans · may have ads', url: 'https://stream.zeno.fm/s14278r2cm8uv' },
-  { id: 'hd-gita', lang: 'Hindi devotional', name: 'Bhagavad Gita', note: 'Bhakti World · may have ads', url: 'https://stream.zeno.fm/ijklcild1wrtv' },
+  { id: 'hd-radhasoami', lang: 'Hindi devotional', name: 'Radhasoami', note: 'Rakshak Jeev Ke', ads: true, url: 'https://stream.zeno.fm/bffppg1gwa0uv' },
+  { id: 'hd-mata', lang: 'Hindi devotional', name: 'Bhakti Sagar', note: 'Mata bhajans', ads: true, url: 'https://stream.zeno.fm/syu0rdutvxhvv' },
+  { id: 'hd-bhakti2', lang: 'Hindi devotional', name: 'Bhakti Sangeet 2', note: 'Bhajans', ads: true, url: 'https://stream.zeno.fm/ut3kgm1vsa0uv' },
+  { id: 'hd-goldy', lang: 'Hindi devotional', name: 'Goldy Aaradhna', note: 'Bhajans', ads: true, url: 'https://stream.zeno.fm/s14278r2cm8uv' },
+  { id: 'hd-gita', lang: 'Hindi devotional', name: 'Bhagavad Gita', note: 'Bhakti World', ads: true, url: 'https://stream.zeno.fm/ijklcild1wrtv' },
 
   { id: 'si-hd', lang: 'Sindhi', name: 'Radio Sindhi HD', note: 'Sindhi pop', url: 'https://stream.radiosindhi.com/proxy/radiosindhihd/stream' },
   { id: 'si-classic', lang: 'Sindhi', name: 'Radio Sindhi Classic', note: 'Old Sindhi songs', url: 'https://stream.radiosindhi.com/proxy/classic/stream' },
