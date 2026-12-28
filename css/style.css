@@ -730,50 +730,41 @@ body.mobile {
 .photo-mode.pi-on .scrim { opacity: 1; background: linear-gradient(180deg, rgba(0,0,0,0.38) 0%, transparent 26%, transparent 72%, rgba(0,0,0,0.42) 100%); }
 .photo-info .pi-cal { margin-right: -0.8rem; margin-top: -1.25rem; } /* invisible box: line its contents up with the clock and the top edge */
 
-/* ---------- Window 5: Music (YouTube sounds) ---------- */
-/* Never display:none — only invisible — so the YouTube player keeps playing in other windows. */
-.page-music.page-off { visibility: hidden; pointer-events: none; }
-.mobile .page-music.page-off { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+/* ---------- Window 5: Music (Spotify) ---------- */
 body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 .page-music { display: flex; }
 .music-panel { flex: 1; min-width: 0; }
 .music-now { display: flex; align-items: center; gap: 2.2rem; padding: 0.4rem 1.8rem 1.4rem; flex: none; }
-.music-video {
-  /* Small, like album art. YouTube's rules: the player stays visible, uncovered and at least 200 x 200 px. */
-  position: relative; flex: none; width: max(200px, 18rem); height: max(200px, 18rem); overflow: hidden;
-  background: #000; box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
+.music-art { /* Spotify's rules: covers are shown whole, with nothing on top */
+  flex: none; display: flex; align-items: center; justify-content: center; width: 15rem; height: 15rem;
+  border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.05);
 }
-.music-video iframe, #ytPlayer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-.music-video:not(.has-sound) iframe { visibility: hidden; }
-.music-video-empty {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem;
-  background: rgba(255, 255, 255, 0.05); color: var(--muted); font-size: 1.35rem; font-weight: 600;
-}
-.music-video-empty .ic { font-size: 3.4rem; color: var(--accent); }
-.music-video.has-sound .music-video-empty { display: none; }
+.music-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.music-art .ic { font-size: 3.4rem; color: var(--accent); }
 .music-info { flex: 1; min-width: 0; }
 .music-state { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
 .music-title {
-  font-size: 2.2rem; font-weight: 700; line-height: 1.25; margin: 0.4rem 0 1.4rem;
+  font-size: 2.2rem; font-weight: 700; line-height: 1.25; margin: 0.4rem 0 0;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.music-artist { min-height: 1.3em; margin-bottom: 1rem; font-size: 1.35rem; line-height: 1.3; color: var(--muted); }
+.music-note { margin-top: 1rem; font-size: 1.15rem; line-height: 1.4; color: var(--muted); }
 .music-controls { display: flex; flex-wrap: wrap; gap: 0.8rem; }
 .music-controls .ic { font-size: 1.5rem; }
 .music-controls .btn:disabled { opacity: 0.4; }
 .music-controls .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.music-controls .btn.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
 .music-scroll { flex: 1; min-height: 0; }
-.music-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1.2rem; padding: 0.6rem 0.8rem 1rem; }
+.music-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; padding: 0.6rem 0.8rem 1rem; }
 .mtile {
   display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 0.6rem;
   border: 0; border-radius: 1.1rem; background: rgba(255, 255, 255, 0.05); text-align: left;
 }
 .mtile:focus, .mtile:hover { transform: scale(1.04); }
 .mthumb {
-  position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
-  border-radius: 0.8rem; overflow: hidden; background: rgba(0, 0, 0, 0.35);
+  position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1;
+  border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.35);
 }
-.mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mthumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .mthumb .ic { font-size: 3rem; color: var(--muted); }
 .mname {
   padding: 0 0.3rem 0.2rem; font-size: 1.25rem; font-weight: 600; line-height: 1.3;
@@ -781,16 +772,17 @@ body.on-music .scrim { background: rgba(0, 0, 0, 0.55); }
 }
 .mtile.playing { background: rgba(245, 185, 74, 0.16); }
 .mtile.playing .mname { color: var(--accent); }
-.mbadge {
-  position: absolute; left: 0.6rem; bottom: 0.6rem; padding: 0.25rem 0.75rem; border-radius: 999px;
-  background: var(--accent); color: var(--accent-ink); font-size: 0.95rem; font-weight: 800;
-}
-.madd .mthumb { background: none; border: 1px dashed rgba(255, 255, 255, 0.25); box-sizing: border-box; }
-.madd .mthumb .ic { color: var(--accent); }
-.madd .mname { color: var(--muted); }
-/* phones: the player sits above the controls */
+.sp-connect { grid-column: 1 / -1; padding: 1.6rem 1rem; }
+.sp-connect h3 { margin: 0 0 0.6rem; font-size: 2rem; }
+.sp-connect .lead { max-width: 46rem; margin: 0 0 1.4rem; }
+.sp-steps { margin: 0 0 1.2rem; padding-left: 1.4em; font-size: 1.25rem; line-height: 1.5; }
+.sp-steps li { margin-bottom: 0.6rem; }
+.sp-steps a { color: var(--accent); }
+.sp-devices { display: flex; flex-direction: column; gap: 0.7rem; margin: 1rem 0; }
+.sp-devices .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* phones: the cover sits above the controls */
 .mobile .music-now { flex-direction: column; align-items: stretch; gap: 1.2rem; }
-.mobile .music-video { align-self: center; }
+.mobile .music-art { align-self: center; }
 .mobile .music-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mobile .music-panel { flex: none; width: auto; }
 .mobile .music-title { font-size: 1.8rem; }

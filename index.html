@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@200;300;400&family=Poppins:wght@200;300&display=swap" rel="stylesheet">
   <!-- ?v= is bumped on every update so browsers never mix old and new files -->
-  <link rel="stylesheet" href="css/style.css?v=2026-12-28b">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-28c">
 </head>
 <body class="no-photos on-home">
 <!-- #stage holds everything; it is rotated 90° when the TV is mounted in portrait -->
@@ -135,27 +135,29 @@
         </section>
       </section>
 
-      <!-- ============ Page 5: Music (YouTube sounds) ============
-           This page is never display:none — the YouTube player inside it keeps playing while
-           other windows or photo mode are shown (it is only made invisible). -->
-      <section class="page page-music page-off nav-off" data-page="music">
+      <!-- ============ Page 5: Music (Spotify) ============
+           The sound doesn't come from this page's markup, so it can be hidden while it plays. -->
+      <section class="page page-music" data-page="music" hidden>
         <section class="panel music-panel">
           <div class="page-head">
-            <h2 class="page-title">Music</h2>
+            <h2 class="page-title">Spotify</h2>
             <span class="panel-sub" id="musicSub"></span>
             <div class="page-clock" data-clock></div>
           </div>
           <div class="music-now">
-            <div class="music-video"><div id="ytPlayer"></div><div class="music-video-empty" id="musicEmpty"><span data-icon="music"></span>Pick a sound below</div></div>
+            <div class="music-art" id="musicArt"></div>
             <div class="music-info">
               <div class="music-state" id="musicState">Nothing playing</div>
               <div class="music-title" id="musicTitle">&nbsp;</div>
+              <div class="music-artist" id="musicArtist">&nbsp;</div>
               <div class="music-controls" id="musicControls">
                 <button class="btn primary focusable" data-action="music-toggle" id="musicToggle"><span data-icon="play"></span>Play</button>
-                <button class="btn focusable" data-action="music-stop"><span data-icon="stop"></span>Stop</button>
-                <button class="btn focusable" data-action="music-repeat" id="musicRepeat"><span data-icon="repeat"></span>Repeat</button>
-                <button class="btn danger focusable" data-action="music-remove" id="musicRemove"><span data-icon="trash"></span>Remove</button>
+                <button class="btn focusable" data-action="music-prev" aria-label="Previous song"><span data-icon="prev"></span></button>
+                <button class="btn focusable" data-action="music-next" aria-label="Next song"><span data-icon="next"></span></button>
+                <button class="btn focusable" data-action="music-shuffle" id="musicShuffle"><span data-icon="shuffle"></span>Shuffle</button>
+                <button class="btn focusable" data-action="music-where"><span data-icon="speaker"></span><span id="musicWhere"></span></button>
               </div>
+              <div class="music-note" id="musicNote" hidden></div>
             </div>
           </div>
           <div class="scroll music-scroll"><div class="music-grid" id="musicGrid"></div></div>
@@ -194,7 +196,7 @@
         <button class="tab focusable" data-action="page" data-page="home" aria-current="page"><span data-icon="home"></span><span class="lbl">Home</span></button>
         <button class="tab focusable" data-action="page" data-page="month"><span data-icon="calendar"></span><span class="lbl">Month</span></button>
         <button class="tab focusable" data-action="page" data-page="meals"><span data-icon="meal"></span><span class="lbl">Meals</span></button>
-        <button class="tab focusable" data-action="page" data-page="music"><span data-icon="music"></span><span class="lbl">Music</span></button>
+        <button class="tab focusable" data-action="page" data-page="music"><span data-icon="music"></span><span class="lbl">Spotify</span></button>
         <button class="tab focusable" data-action="page" data-page="radio"><span data-icon="radio"></span><span class="lbl">Radio</span></button>
         <button class="tab focusable" data-action="page" data-page="settings"><span data-icon="sliders"></span><span class="lbl">Settings</span></button>
       </div>
@@ -213,9 +215,9 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-  <script src="config.js?v=2026-12-28b"></script>
-  <script src="js/nav.js?v=2026-12-28b"></script>
-  <script src="js/stations.js?v=2026-12-28b"></script>
-  <script src="js/app.js?v=2026-12-28b"></script>
+  <script src="config.js?v=2026-12-28c"></script>
+  <script src="js/nav.js?v=2026-12-28c"></script>
+  <script src="js/stations.js?v=2026-12-28c"></script>
+  <script src="js/app.js?v=2026-12-28c"></script>
 </body>
 </html>
