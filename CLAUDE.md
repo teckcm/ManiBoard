@@ -136,14 +136,17 @@ Useful URLs: `?demo=1` gives sample data and no backend. `?view=mobile` or `?vie
 ## Radio
 
 - Stations are in `js/stations.js`; the owner wants only Hindi (including devotional) and Sindhi, and no ads where possible. Streams must be
-  https and plain MP3/AAC (no `.m3u8`). Zeno-hosted and commercial stations can carry ads, so their notes say so.
+  https and plain MP3/AAC (no `.m3u8`). Zeno-hosted and commercial stations can carry ads: `ads: true` puts "Ads?" on the card.
 - One `Audio` object plays everything. Keep reusing it: a new one would need a fresh key press to be allowed to start,
   which breaks reconnecting after a drop. Four tries, then "Not reachable".
 - Music and Radio never play together: starting one stops the other. Both block the self-update and 4 am reloads.
 - Favourites are station ids in localStorage (`mb.radioFavs`), per device. Never change a used id.
-- The playing station's card and the header show the current song (`nowPlayingSource()` in app.js). Zeno has a live feed;
-  AzuraCast, Centova and Triton have an address to ask; uber.radio and Airtime need a short second connection to the stream
-  (`readIcyTitle`). Lyca, DesiZone and Mahakatha give a web page no title. All but the Zeno feed are only asked while the Radio page shows.
+- Every card shows the station's current song, playing or not, so the owner can pick by song (`nowPlayingSource()` and
+  `checkSongs()` in app.js). Zeno, AzuraCast, Centova and Triton have an address to ask; uber.radio and Airtime need a short second
+  connection to the stream (`readIcyTitle`). Lyca, DesiZone and Mahakatha give a web page no title, so their note shows. Asked every
+  90 s (20 s for the playing one), 6 at a time, only while the Radio page shows. Don't keep Zeno feeds open: browsers may allow only 6.
+- The owner wants little scrolling: three small cards per row in portrait, and all 44 stations plus one row of favourites fit without
+  scrolling. Cards have a fixed height, and a new title changes only its own text, so the highlight stays put.
 - TuneIn's own player is an iframe with no remote control, so its stations are played from their own streams.
 
 ## Backend (`apps-script/Code.gs`)
